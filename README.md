@@ -2,7 +2,7 @@
 
 Jigger (App Store name **Jigger Cost**) is a fast bar and cocktail drink cost calculator. It is a native SwiftUI app for iPhone and iPad, ported from the Jigger website, and it matches the website's figures to the cent.
 
-It works fully offline. There is no backend, no accounts, no ads, no analytics and no tracking. Data stays on the device unless the user exports a backup or shares a cost sheet.
+It works offline, with no backend, no accounts, no ads and no analytics. The developer doesn't collect users' information.
 
 ## What it does
 

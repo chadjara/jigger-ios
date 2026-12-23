@@ -61,7 +61,7 @@ struct SettingsView: View {
                 } header: {
                     FormHeader("Back up your data")
                 } footer: {
-                    FormNote("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.")
+                    FormNote("Export a backup to keep a copy of your recipes and ingredients, or to move them to another device or the Jigger website. Importing adds to what’s already here.")
                 }
 
                 Section {
@@ -82,7 +82,7 @@ struct SettingsView: View {
                 } header: {
                     FormHeader("About")
                 } footer: {
-                    FormNote("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
+                    FormNote("Jigger works offline, with no accounts and no ads. The developer doesn’t collect your information.")
                 }
             }
             .listRowBackground(Theme.surface)
