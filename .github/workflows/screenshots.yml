@@ -128,10 +128,13 @@ jobs:
 
       - name: Capture screenshots
         # One simulator at a time (boot, capture, shut down), so they never compete for the machine.
+        timeout-minutes: ${{ inputs.review && 25 || 55 }}   # leaves the job time to save what was captured
         env:
           DEVICES: ${{ inputs.devices || 'iPhone iPad Duo' }}
           TEST_RUNNER_JIGGER_REVIEW: ${{ inputs.review && '1' || '' }}
           TEST_LIMIT_MINUTES: ${{ inputs.review && '14' || '40' }}
+          TEST_VERBOSE: ${{ inputs.review && '1' || '' }}
+          GUARD_DIR: screenshots/hangs
         run: |
           status=0
           for DEVICE in $DEVICES; do

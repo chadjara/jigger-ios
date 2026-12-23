@@ -83,7 +83,7 @@ jobs:
         if: env.FULL != 'true'
         run: |
           set -o pipefail
-          .github/scripts/run-tests.sh results/iPhone.xcresult \
+          GUARD_DIR=results/usage/iPhone .github/scripts/run-tests.sh results/iPhone.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPHONE_UDID" \
             -derivedDataPath DerivedData \
@@ -93,7 +93,7 @@ jobs:
         if: env.FULL == 'true'
         run: |
           set -o pipefail
-          .github/scripts/run-tests.sh results/iPhone.xcresult \
+          GUARD_DIR=results/usage/iPhone .github/scripts/run-tests.sh results/iPhone.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPHONE_UDID" \
             -derivedDataPath DerivedData
@@ -179,7 +179,7 @@ jobs:
       - name: Test on iPad simulator (sidebar layout)
         run: |
           set -o pipefail
-          .github/scripts/run-tests.sh results/iPad.xcresult \
+          GUARD_DIR=results/usage/iPad .github/scripts/run-tests.sh results/iPad.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPAD_UDID" \
             -derivedDataPath DerivedData \
@@ -200,7 +200,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
-          .github/scripts/run-tests.sh results/Duo.xcresult \
+          GUARD_DIR=results/usage/Duo .github/scripts/run-tests.sh results/Duo.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$DUO_UDID" \
             -derivedDataPath DerivedData \
