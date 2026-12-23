@@ -52,7 +52,6 @@ struct IngredientEditor: View {
             }
         }
         .tint(Theme.text)
-        .font(Theme.body)
         .onAppear {
             guard let f = focusOnOpen else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { focus = f }

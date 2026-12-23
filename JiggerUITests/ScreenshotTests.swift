@@ -180,11 +180,11 @@ final class ScreenshotTests: XCTestCase {
         item.tap()
     }
 
-    /// Dismisses the "Saved" message (tapping it closes it) and waits for it to go, without failing
-    /// the capture if it lingers on a slow simulator.
+    /// Waits for the "Saved" message to go, without failing the capture if it lingers on a slow simulator.
+    /// It isn't tapped: if it left at that moment, the tap would land on whatever is underneath.
     private func waitForToastToClear() {
         let toast = app.descendants(matching: .any)["toast"].firstMatch
-        if toast.waitForExistence(timeout: 2), toast.isHittable { toast.tap() }
+        _ = toast.waitForExistence(timeout: 2)
         _ = toast.waitForNonExistence(timeout: 15)
     }
 

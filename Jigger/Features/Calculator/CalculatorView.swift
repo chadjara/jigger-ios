@@ -291,8 +291,14 @@ private struct FloatingCostBar: View {
 
     var body: some View {
         let shown = scrolledAway.value && !typing
-        ZStack {
+        ZStack(alignment: .bottom) {
             if shown {
+                // The page fades out behind the bar instead of showing half a line above and below it.
+                LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 112)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
                 CostBar(totals: totals, showResult: showResult)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
@@ -347,7 +353,7 @@ private extension View {
     @ViewBuilder
     func floatingBar() -> some View {
         if #available(iOS 26.0, *) {
-            glassEffect(.regular.tint(Theme.surface.opacity(0.8)), in: .capsule)
+            glassEffect(.regular.tint(Theme.raised.opacity(0.9)), in: .capsule)
         } else {
             background(.regularMaterial, in: Capsule())
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 4)

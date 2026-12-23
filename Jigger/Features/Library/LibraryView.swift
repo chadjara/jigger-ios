@@ -233,7 +233,6 @@ struct LibraryItemEditor: View {
             .onChange(of: unit) { if let id = existingID { store.setLibrarySizeUnit(id, unit) } }
         }
         .tint(Theme.brass)
-        .font(Theme.body)
     }
 
     /// New items stay quiet until something has been typed; existing items always show what's wrong.

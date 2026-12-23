@@ -102,8 +102,9 @@ struct NumberField<Focus: Hashable>: View {
             if let suffix { Text(suffix).foregroundStyle(Theme.muted) }
         }
         .font(Theme.body)
-        .padding(.horizontal, plain ? 0 : 14)
-        .frame(minWidth: plain ? 96 : 88, maxWidth: expands ? .infinity : nil, minHeight: plain ? 32 : Theme.tapTarget,
+        .padding(.horizontal, plain ? 0 : 12)
+        .padding(.trailing, plain && suffix == nil ? -3 : 0)   // the entry's own inset, so the number meets the margin
+        .frame(minWidth: plain ? 96 : 80, maxWidth: expands ? .infinity : nil, minHeight: plain ? 32 : Theme.tapTarget,
                alignment: plain ? .trailing : .center)
         .background { if !plain { well } }
         .contentShape(Rectangle())
