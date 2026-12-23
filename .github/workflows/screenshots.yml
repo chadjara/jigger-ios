@@ -49,13 +49,22 @@ on:
         description: "Use iPad screenshots from this earlier Screenshots run ID instead of capturing"
         default: ""
         required: false
+      runtime:
+        description: "iOS simulator version to capture on, when it has the device (blank: newest the SDK supports)"
+        default: "27.2"
+        required: false
+      xcode:
+        description: "Xcode version to build and capture with"
+        default: "27.1"
+        required: false
 
 permissions:
   contents: read
   actions: read   # to fetch screenshots from an earlier run
 
 env:
-  XCODE_VERSION: "27.1"   # iOS 27.1 SDK: runs full screen on iPhone Duo
+  XCODE_VERSION: ${{ inputs.xcode || '27.1' }}   # iOS 27.1 SDK or later: runs full screen on iPhone Duo
+  SIM_RUNTIME: ${{ inputs.runtime }}   # read by pick-simulator.sh
   XCODEGEN_VERSION: "2.47.0"
 
 jobs:
@@ -128,11 +137,11 @@ jobs:
 
       - name: Capture screenshots
         # One simulator at a time (boot, capture, shut down), so they never compete for the machine.
-        timeout-minutes: ${{ inputs.review && 25 || 55 }}   # leaves the job time to save what was captured
+        timeout-minutes: ${{ inputs.review && 45 || 55 }}   # leaves the job time to save what was captured
         env:
           DEVICES: ${{ inputs.devices || 'iPhone iPad Duo' }}
           TEST_RUNNER_JIGGER_REVIEW: ${{ inputs.review && '1' || '' }}
-          TEST_LIMIT_MINUTES: ${{ inputs.review && '14' || '40' }}
+          TEST_LIMIT_MINUTES: ${{ inputs.review && '28' || '40' }}
           TEST_VERBOSE: ${{ inputs.review && '1' || '' }}
           GUARD_DIR: screenshots/hangs
         run: |
@@ -145,8 +154,7 @@ jobs:
               Duo) UDID="$DUO_UDID" ;;
               *) echo "::error::Unknown device $DEVICE"; status=1; continue ;;
             esac
-            xcrun simctl boot "$UDID" || true
-            xcrun simctl bootstatus "$UDID" -b
+            .github/scripts/boot-simulator.sh "$UDID"
             xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
               --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
             if ! TEST_RUNNER_JIGGER_SCREENSHOTS=1 TEST_RUNNER_JIGGER_SCREENSHOT_DEVICE="$([ "$DEVICE" = Duo ] && echo Duo)" \
