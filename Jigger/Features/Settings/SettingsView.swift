@@ -46,9 +46,9 @@ struct SettingsView: View {
                     .formPickerStyle()
                     .accessibilityIdentifier("setTheme")
                 } header: {
-                    Text("Defaults")
+                    FormHeader("Defaults")
                 } footer: {
-                    Text("Used for new recipes and how prices are shown.")
+                    FormNote("Used for new recipes and how prices are shown.")
                 }
 
                 Section {
@@ -59,9 +59,9 @@ struct SettingsView: View {
                         .foregroundStyle(Theme.text)
                         .accessibilityIdentifier("importData")
                 } header: {
-                    Text("Back up your data")
+                    FormHeader("Back up your data")
                 } footer: {
-                    Text("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.")
+                    FormNote("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.")
                 }
 
                 Section {
@@ -70,9 +70,9 @@ struct SettingsView: View {
                         .tint(Theme.danger)
                         .accessibilityIdentifier("resetData")
                 } header: {
-                    Text("Start over")
+                    FormHeader("Start over")
                 } footer: {
-                    Text("Deletes every saved recipe and ingredient from this device. Settings are kept.")
+                    FormNote("Deletes every saved recipe and ingredient from this device. Settings are kept.")
                 }
 
                 Section {
@@ -80,9 +80,9 @@ struct SettingsView: View {
                         .accessibilityIdentifier("conversions")
                     LabeledContent("Version", value: appVersion)
                 } header: {
-                    Text("About")
+                    FormHeader("About")
                 } footer: {
-                    Text("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
+                    FormNote("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
                 }
             }
             .listRowBackground(Theme.surface)
@@ -92,6 +92,7 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.large)
         .onAppear { targetText = store.settings.targetPct; targetInvalid = false }
         .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .json,
                       defaultFilename: store.backupFileName) { result in

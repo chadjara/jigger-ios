@@ -52,6 +52,7 @@ struct IngredientEditor: View {
             }
         }
         .tint(Theme.text)
+        .pageSheet()
         .onAppear {
             guard let f = focusOnOpen else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { focus = f }
@@ -78,6 +79,7 @@ struct IngredientEditor: View {
                     AdaptiveRow(alignment: .firstTextBaseline) {
                         PriceText(value: store.lineCostText(result), font: Theme.figure(48),
                                   color: result?.status == .ok ? Theme.text : Theme.faint, identifier: "editor.cost")
+                            .flushFigure(48)
                         RowSpacer()
                         Text(store.lineShareText(result, totals: totals)).font(Theme.label).foregroundStyle(Theme.muted)
                     }
@@ -104,12 +106,11 @@ struct IngredientEditor: View {
                     .accessibilityIdentifier("editor.saveToLibrary")
                 }
             } header: {
-                Text("Ingredient")
+                FormHeader("Ingredient")
             } footer: {
                 if item != nil {
-                    Text(line.priceOverride ? "From My Ingredients, with a custom price in this recipe."
-                                            : "From My Ingredients. Edit its name and package there; the price flows into every recipe.")
-                        .font(Theme.detail)
+                    FormNote(line.priceOverride ? "From My Ingredients, with a custom price in this recipe."
+                                                : "From My Ingredients. Edit its name and package there; the price flows into every recipe.")
                         .accessibilityIdentifier("editor.tag")
                 }
             }
@@ -128,7 +129,7 @@ struct IngredientEditor: View {
                 }
                 packageRows(line, resolved: resolved, linked: item != nil)
             } header: {
-                Text("What you paid")
+                FormHeader("What you paid")
             } footer: {
                 if errors[.price] != nil || errors[.size] != nil {
                     VStack(alignment: .leading, spacing: 6) {
@@ -174,7 +175,7 @@ struct IngredientEditor: View {
                     Text(note).font(Theme.detail).foregroundStyle(Theme.muted).accessibilityIdentifier("editor.enteredAs")
                 }
             } header: {
-                Text("Used per drink")
+                FormHeader("Used per drink")
             } footer: {
                 if errors[.amount] != nil || warnings[.amount] != nil {
                     VStack(alignment: .leading, spacing: 6) {
@@ -197,10 +198,9 @@ struct IngredientEditor: View {
                 VStack(alignment: .leading, spacing: 6) {
                     FieldMessage(text: errors[.waste], identifier: "editor.error.waste")
                     FieldMessage(text: warnings[.waste], kind: .warning, identifier: "editor.warning.waste")
-                    Text(store.draft.wastePct.isEmpty
-                         ? "Spills and spoilage. Leave empty for no waste, or set one % for every ingredient on the Mix screen."
-                         : "Leave empty to use the recipe’s \(store.draft.wastePct)% waste.")
-                        .font(Theme.detail)
+                    FormNote(store.draft.wastePct.isEmpty
+                             ? "Spills and spoilage. Leave empty for no waste, or set one % for every ingredient on the Mix screen."
+                             : "Leave empty to use the recipe’s \(store.draft.wastePct)% waste.")
                 }
             }
             .listRowBackground(Theme.surface)
@@ -218,6 +218,7 @@ struct IngredientEditor: View {
             }
             .listRowBackground(Theme.surface)
         }
+        .contentMargins(.top, 8, for: .scrollContent)   // the cost sits close under the title
         .keyboardDoneBarless()
         .navigationTitle(resolved.name.isEmpty ? "Ingredient \(number)" : resolved.name)
         // Done is a full-width button along the bottom on every device: thumb-friendly, above the keyboard,

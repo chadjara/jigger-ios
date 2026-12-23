@@ -50,7 +50,7 @@ on:
         default: ""
         required: false
       runtime:
-        description: "iOS simulator version to capture on, when it has the device (blank: newest the SDK supports)"
+        description: "iOS simulator version for iPhone and iPad (blank: newest the SDK supports)"
         default: "27.2"
         required: false
       xcode:
@@ -120,7 +120,7 @@ jobs:
           echo "IPHONE_UDID=$(.github/scripts/pick-simulator.sh "iPhone 18 Pro Max")" >> "$GITHUB_ENV"
           echo "IPAD_UDID=$(.github/scripts/pick-simulator.sh "iPad Pro 13-inch")" >> "$GITHUB_ENV"
           case " ${{ inputs.devices }} " in
-            *" Duo "*) echo "DUO_UDID=$(.github/scripts/pick-simulator.sh "iPhone Duo")" >> "$GITHUB_ENV" ;;
+            *" Duo "*) echo "DUO_UDID=$(SIM_RUNTIME= .github/scripts/pick-simulator.sh "iPhone Duo")" >> "$GITHUB_ENV" ;;
           esac
 
       - name: Build for testing

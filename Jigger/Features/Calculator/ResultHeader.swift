@@ -14,6 +14,7 @@ struct ResultHeader: View {
                     Text("Cost per drink").font(Theme.label).foregroundStyle(Theme.muted)
                     PriceText(value: store.money(totals.drinkCost), font: Theme.figure(68),
                               color: totals.hasCost ? Theme.text : Theme.faint, identifier: "drinkCost")
+                        .flushFigure(68)
                 }
                 .layoutPriority(1)
                 RowSpacer()
@@ -21,6 +22,7 @@ struct ResultHeader: View {
                     Text("Charge").font(Theme.label).foregroundStyle(Theme.muted)
                     PriceText(value: totals.suggestedPrice.map { store.money($0) } ?? "—", font: Theme.figure(40, relativeTo: .title),
                               color: totals.suggestedPrice == nil ? Theme.faint : Theme.brass, identifier: "suggestedPrice")
+                        .flushFigure(40, relativeTo: .title)
                 }
             }
             if totals.hasCost { CostStrip(totals: totals) }

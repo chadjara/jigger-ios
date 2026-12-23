@@ -75,6 +75,13 @@ final class ScreenshotTests: XCTestCase {
         element("saveRecipe").tap()
         waitForToastToClear()
         snap("\(name)-02-mix")
+        if isPad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            snap("\(name)-03-mix-landscape")
+            XCUIDevice.shared.orientation = .portrait
+            sleep(2)
+        }
         if !isPad || look == "large" {
             for page in 1...(look == "large" ? 7 : 3) {
                 dragUp(from: 0.8, to: 0.2)

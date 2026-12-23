@@ -5,7 +5,8 @@ import JiggerCore
 struct ReorderSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    /// Also show Done along the bottom (regular-width screens; see `sheetActionBar`).
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Done along the bottom instead of the top (regular-width screens; see `sheetActionBar`).
     var actionBar = false
 
     var body: some View {
@@ -29,9 +30,7 @@ struct ReorderSheet: View {
                     }
                     .onMove { store.moveLines(fromOffsets: $0, toOffset: $1) }
                 } footer: {
-                    Text("Drag the handles to set the order the drink is built in.")
-                        .font(Theme.detail)
-                        .foregroundStyle(Theme.muted)
+                    FormNote("Drag the handles to set the order the drink is built in.")
                 }
             }
             .environment(\.editMode, .constant(.active))
@@ -41,13 +40,15 @@ struct ReorderSheet: View {
             .navigationTitle("Reorder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Text("Done").font(Theme.button) }
-                        .accessibilityIdentifier("reorderDone")
+                if !actionBar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { dismiss() } label: { Text("Done").font(Theme.button) }
+                            .accessibilityIdentifier("reorderDone")
+                    }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private func displayName(_ line: Line) -> String {

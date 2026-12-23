@@ -34,6 +34,7 @@ struct LibraryView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, 16, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(Theme.bg.ignoresSafeArea())
         .searchable(text: $query, prompt: "Search ingredients")
@@ -118,8 +119,9 @@ struct LibraryItemEditor: View {
 
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let target: LibraryEditorTarget
-    /// Also show Save/Cancel or Done along the bottom (regular-width screens; see `sheetActionBar`).
+    /// Save/Cancel or Done along the bottom instead of the top (regular-width screens; see `sheetActionBar`).
     var actionBar = false
     @State private var name = ""
     @State private var price = ""
@@ -145,7 +147,7 @@ struct LibraryItemEditor: View {
                         .accessibilityLabel("Ingredient name")
                         .accessibilityIdentifier("libEditor.name")
                 } header: {
-                    Text("Ingredient")
+                    FormHeader("Ingredient")
                 } footer: {
                     FieldMessage(text: shown(messages[.name]), identifier: "libEditor.error.name")
                 }
@@ -166,16 +168,15 @@ struct LibraryItemEditor: View {
                     .formPickerStyle()
                     .accessibilityIdentifier("libEditor.unit")
                 } header: {
-                    Text("What you paid")
+                    FormHeader("What you paid")
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         FieldMessage(text: shown(messages[.price]), identifier: "libEditor.error.price")
                         FieldMessage(text: shown(messages[.size]), identifier: "libEditor.error.size")
                         if let id = existingID {
                             let used = store.usageCount(id)
-                            Text(used > 0 ? "Used in \(used) saved recipe\(used == 1 ? "" : "s"). A new price updates them, except recipes with their own custom price."
-                                          : "Not in a saved recipe yet.")
-                                .font(Theme.detail)
+                            FormNote(used > 0 ? "Used in \(used) saved recipe\(used == 1 ? "" : "s"). A new price updates them, except recipes with their own custom price."
+                                              : "Not in a saved recipe yet.")
                         }
                     }
                 }
@@ -204,7 +205,7 @@ struct LibraryItemEditor: View {
             .navigationTitle(existingID == nil ? "New ingredient" : (name.isEmpty ? "Ingredient" : name))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if existingID == nil {
+                if !actionBar && existingID == nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Cancel") { dismiss() }.tint(Theme.text).accessibilityIdentifier("libEditor.cancel")
                     }
@@ -213,7 +214,7 @@ struct LibraryItemEditor: View {
                             .disabled(!messages.isEmpty)
                             .accessibilityIdentifier("libEditor.save")
                     }
-                } else {
+                } else if !actionBar {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { dismiss() } label: { Text("Done").font(Theme.button) }
                             .accessibilityIdentifier("libEditor.done")
@@ -232,6 +233,7 @@ struct LibraryItemEditor: View {
             .onChange(of: unit) { if let id = existingID { store.setLibrarySizeUnit(id, unit) } }
         }
         .tint(Theme.brass)
+        .pageSheet(typeSize.isAccessibilitySize)
     }
 
     /// New items stay quiet until something has been typed; existing items always show what's wrong.

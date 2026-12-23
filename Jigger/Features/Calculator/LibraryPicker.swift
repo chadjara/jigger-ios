@@ -5,8 +5,9 @@ import JiggerCore
 struct LibraryPicker: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
-    /// Also show Cancel along the bottom (regular-width screens; see `sheetActionBar`).
+    /// Cancel along the bottom instead of the top (regular-width screens; see `sheetActionBar`).
     var actionBar = false
     let onPick: (String) -> Void
 
@@ -41,6 +42,7 @@ struct LibraryPicker: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.top, 8, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(Theme.bg.ignoresSafeArea())
             .searchable(text: $query, prompt: "Search saved ingredients")
@@ -49,12 +51,14 @@ struct LibraryPicker: View {
             .navigationTitle("My Ingredients")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { dismiss() } label: { Text("Cancel").font(Theme.body) }
-                        .tint(Theme.text)
+                if !actionBar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { dismiss() } label: { Text("Cancel").font(Theme.body) }
+                            .tint(Theme.text)
+                    }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 }

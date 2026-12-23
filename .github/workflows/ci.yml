@@ -25,6 +25,7 @@ permissions:
 env:
   XCODE_VERSION: "27.1"   # iOS 27.1 SDK: runs full screen on iPhone Duo
   XCODEGEN_VERSION: "2.47.0"
+  SIM_RUNTIME: "27.2"     # iPhone and iPad simulators: iOS 27.0 ones overwhelm the runner (see boot-simulator.sh)
 
 jobs:
   core:
@@ -40,8 +41,9 @@ jobs:
   ios:
     name: iOS build & tests (simulator)
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
+      GUARD_DIR: results/usage/iPhone
       FULL: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     steps:
       - uses: actions/checkout@v6
@@ -79,11 +81,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -quiet
 
+      - name: Start the iPhone simulator
+        # After the build, not during it: the two together are more than this machine can take.
+        timeout-minutes: 15
+        run: .github/scripts/boot-simulator.sh "$IPHONE_UDID"
+
       - name: Quick tests on iPhone simulator (app unit tests; draft PR)
         if: env.FULL != 'true'
         run: |
           set -o pipefail
-          GUARD_DIR=results/usage/iPhone .github/scripts/run-tests.sh results/iPhone.xcresult \
+          .github/scripts/run-tests.sh results/iPhone.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPHONE_UDID" \
             -derivedDataPath DerivedData \
@@ -93,7 +100,7 @@ jobs:
         if: env.FULL == 'true'
         run: |
           set -o pipefail
-          GUARD_DIR=results/usage/iPhone .github/scripts/run-tests.sh results/iPhone.xcresult \
+          .github/scripts/run-tests.sh results/iPhone.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPHONE_UDID" \
             -derivedDataPath DerivedData
@@ -130,7 +137,7 @@ jobs:
     name: iPad & iPhone Duo tests (simulator)
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v6
 
@@ -139,15 +146,12 @@ jobs:
           sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
           xcodebuild -version
 
-      - name: Pick the simulators and start booting the iPad
+      - name: Pick the simulators
         run: |
           IPAD="$(.github/scripts/pick-simulator.sh iPad)"
-          DUO="$(.github/scripts/pick-simulator.sh "iPhone Duo")"
+          DUO="$(SIM_RUNTIME= .github/scripts/pick-simulator.sh "iPhone Duo")"
           echo "IPAD_UDID=$IPAD" >> "$GITHUB_ENV"
           echo "DUO_UDID=$DUO" >> "$GITHUB_ENV"
-          # A device's first boot is slow; the iPad boots while the app builds. Only one simulator runs at a
-          # time, so the two never compete for this machine.
-          xcrun simctl boot "$IPAD" || true
 
       - name: Cache XcodeGen
         uses: actions/cache@v5
@@ -173,8 +177,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             -quiet
 
-      - name: Wait for the iPad simulator to finish booting
-        run: xcrun simctl bootstatus "$IPAD_UDID" -b
+      - name: Start the iPad simulator
+        # One simulator at a time, and never during the build, so they don't compete for this machine.
+        timeout-minutes: 15
+        run: GUARD_DIR=results/usage/iPad .github/scripts/boot-simulator.sh "$IPAD_UDID"
 
       - name: Test on iPad simulator (sidebar layout)
         run: |
@@ -191,10 +197,10 @@ jobs:
 
       - name: Swap to the iPhone Duo simulator
         if: ${{ !cancelled() }}   # Duo results are useful even when an iPad test fails
+        timeout-minutes: 15
         run: |
           xcrun simctl shutdown "$IPAD_UDID" || true
-          xcrun simctl boot "$DUO_UDID" || true
-          xcrun simctl bootstatus "$DUO_UDID" -b
+          GUARD_DIR=results/usage/Duo .github/scripts/boot-simulator.sh "$DUO_UDID"
 
       - name: Test on iPhone Duo simulator (full screen, keyboard, editor)
         if: ${{ !cancelled() }}

@@ -160,6 +160,22 @@ extension View {
     func formPickerStyle() -> some View { modifier(FormPickerStyle()) }
 }
 
+/// A form section's title, in the app's warm grey rather than the system's cool one.
+struct FormHeader: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View { Text(title).foregroundStyle(Theme.muted) }
+}
+
+/// The explanation under a form section.
+struct FormNote: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Text(text).font(Theme.detail).foregroundStyle(Theme.muted) }
+}
+
 // MARK: - Messages and keyboard
 
 /// A message under an input: an error (red) when the entry can't be used, a warning (amber) when it's
@@ -211,7 +227,19 @@ extension View {
     }
 }
 
-// MARK: - Sheet actions
+// MARK: - Sheets
+
+extension View {
+    /// Gives a sheet a full page on iPad, whose standard sheet is too short for a long form.
+    @ViewBuilder
+    func pageSheet(_ on: Bool = true) -> some View {
+        if #available(iOS 18.0, *), on, UIDevice.current.userInterfaceIdiom == .pad {
+            presentationSizing(.page)
+        } else {
+            self
+        }
+    }
+}
 
 /// One action in a sheet's bottom bar.
 struct SheetAction: Identifiable {
@@ -223,27 +251,35 @@ struct SheetAction: Identifiable {
 }
 
 extension View {
-    /// On regular-width screens (iPad, iPhone Duo) a sheet also gets its main actions as full-width buttons
-    /// along the bottom. There, iOS can present the sheet without drawing its navigation-bar buttons, and a
-    /// sheet must never be left without a visible way to finish. iPhone keeps the navigation-bar buttons.
+    /// On regular-width screens (iPad, iPhone Duo) a sheet has its main actions as full-width buttons along
+    /// the bottom. There, iOS can present the sheet without drawing its navigation-bar buttons, and a sheet
+    /// must never be left without a visible way to finish. iPhone uses the navigation-bar buttons instead.
     @ViewBuilder
     func sheetActionBar(_ show: Bool, _ actions: [SheetAction]) -> some View {
-        if show {
-            safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 12) {
-                    ForEach(actions) { a in
-                        Button(action: a.action) { Text(a.title) }
-                            .buttonStyle(JButtonStyle(prominent: a.prominent, expands: true))
-                            .disabled(!a.enabled)
-                            .accessibilityIdentifier(a.id)
-                    }
+        if show { modifier(SheetActionBar(actions: actions)) } else { self }
+    }
+}
+
+private struct SheetActionBar: ViewModifier {
+    let actions: [SheetAction]
+    /// iPhone Duo keeps a rail for its status area on the right, and a form's cards run right up to it.
+    @State private var besideRail = false
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 12) {
+                ForEach(actions) { a in
+                    Button(action: a.action) { Text(a.title) }
+                        .buttonStyle(JButtonStyle(prominent: a.prominent, expands: true))
+                        .disabled(!a.enabled)
+                        .accessibilityIdentifier(a.id)
                 }
-                .padding(.horizontal, Theme.gutter)
-                .padding(.vertical, 12)
-                .background(Theme.bg)
             }
-        } else {
-            self
+            .padding(.leading, Theme.gutter)
+            .padding(.trailing, besideRail ? 0 : Theme.gutter)
+            .padding(.vertical, 12)
+            .background(Theme.bg)
+            .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.trailing > 40 } action: { besideRail = $0 }
         }
     }
 }
@@ -328,6 +364,25 @@ struct PriceText: View {
             .contentTransition(reduceMotion ? .identity : .numericText())
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: value)
             .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Pulls a big figure left by the blank space built into its first character, so the ink lines up with the
+/// label above it.
+private struct FlushFigure: ViewModifier {
+    @ScaledMetric private var inset: CGFloat
+
+    init(size: CGFloat, relativeTo style: Font.TextStyle) {
+        _inset = ScaledMetric(wrappedValue: size * 0.07, relativeTo: style)
+    }
+
+    func body(content: Content) -> some View { content.padding(.leading, -inset) }
+}
+
+extension View {
+    /// `size` is the figure's own type size.
+    func flushFigure(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> some View {
+        modifier(FlushFigure(size: size, relativeTo: style))
     }
 }
 

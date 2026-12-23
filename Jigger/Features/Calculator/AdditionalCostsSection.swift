@@ -46,7 +46,7 @@ struct AdditionalCostsSection: View {
                         .font(Theme.detail)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 128), spacing: 12, alignment: .leading)],
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 240 : 128), spacing: 12, alignment: .bottomLeading)],
                               alignment: .leading, spacing: 16) {
                         ForEach(Catalog.extras) { extra in
                             VStack(alignment: .leading, spacing: 6) {

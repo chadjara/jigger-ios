@@ -111,7 +111,8 @@ extension UIColor {
 enum ChromeAppearance {
     static func apply() {
         let title = Theme.uiFutura(17, .bold, style: .headline)
-        let largeTitle = Theme.uiFutura(32, .bold, style: .largeTitle)
+        // A page title gets one line, so it stops growing where "My Ingredients" would be cut off.
+        let largeTitle = Theme.uiFutura(32, .bold, style: .largeTitle, upTo: 39)
         UINavigationBar.appearance().titleTextAttributes = [.font: title, .foregroundColor: UIColor(Theme.text)]
         UINavigationBar.appearance().largeTitleTextAttributes = [.font: largeTitle, .foregroundColor: UIColor(Theme.text)]
 
