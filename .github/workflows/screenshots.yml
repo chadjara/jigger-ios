@@ -41,10 +41,10 @@ on:
         description: "Only create the App Store version (MARKETING_VERSION) and attach its build; changes no text"
         type: boolean
         default: false
-      duo_type:
-        description: "App Store Connect display type for iPhone Duo screenshots (shown by list_only)"
-        default: ""
-        required: false
+      review:
+        description: "Capture every screen in dark, light and largest text for a design review (never uploaded or committed)"
+        type: boolean
+        default: false
       ipad_from_run:
         description: "Use iPad screenshots from this earlier Screenshots run ID instead of capturing"
         default: ""
@@ -130,6 +130,7 @@ jobs:
         # One simulator at a time (boot, capture, shut down), so they never compete for the machine.
         env:
           DEVICES: ${{ inputs.devices || 'iPhone iPad Duo' }}
+          TEST_RUNNER_JIGGER_REVIEW: ${{ inputs.review && '1' || '' }}
         run: |
           status=0
           for DEVICE in $DEVICES; do
@@ -167,7 +168,7 @@ jobs:
           exit $status
 
       - name: Commit screenshots to this branch
-        if: always() && inputs.commit && github.ref_name != 'main'
+        if: always() && inputs.commit && !inputs.review && github.ref_name != 'main'
         run: |
           if ! ls screenshots/*.png >/dev/null 2>&1; then echo "No screenshots to commit"; exit 0; fi
           for DEVICE in ${{ inputs.devices }}; do
@@ -199,7 +200,7 @@ jobs:
   upload:
     name: Upload to App Store Connect
     needs: screenshots
-    if: always() && (inputs.upload || inputs.check || inputs.fill || inputs.version) && !inputs.inspect
+    if: always() && (inputs.upload || inputs.check || inputs.fill || inputs.version) && !inputs.inspect && !inputs.review
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -235,7 +236,6 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          DUO_DISPLAY_TYPE: ${{ inputs.duo_type }}
         run: |
           export MARKETING_VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"\([^"]*\)".*/\1/p' project.yml)"
           if [ "${{ inputs.version }}" = "true" ]; then

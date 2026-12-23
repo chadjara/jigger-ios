@@ -68,7 +68,6 @@ struct RootView: View {
                         .onChange(of: geo.size.width) { _, new in measure(new) }
                 }
             }
-        .font(Theme.body)
         .background(Theme.bg.ignoresSafeArea())
         // A light tap when something is saved, removed or undone, like Apple's own apps.
         .sensoryFeedback(.impact(weight: .light), trigger: store.toast?.id)
@@ -86,7 +85,7 @@ struct RootView: View {
             if wide {
                 NavigationSplitView {
                     List(AppSection.allCases, selection: sectionSelection) { s in
-                        Label { Text(s.title).font(Theme.body) } icon: { s.icon }
+                        Label { Text(s.title).font(Theme.name) } icon: { s.icon }
                             .tag(s)
                             .accessibilityIdentifier("sidebar.\(s.rawValue)")
                     }
@@ -128,10 +127,10 @@ struct RootView: View {
         }
     }
 
-    /// Sits just above the Mix cost bar on iPhone, above the tab bar elsewhere, and low on iPad.
+    /// Clears the Mix cost bar on iPhone, above the tab bar elsewhere, and low on iPad.
     private func toastBottomPadding(wide: Bool) -> CGFloat {
         if wide { return 24 }
-        return section == .calculator ? 118 : 60
+        return section == .calculator ? 132 : 64
     }
 
     @ViewBuilder

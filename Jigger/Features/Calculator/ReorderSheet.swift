@@ -14,16 +14,11 @@ struct ReorderSheet: View {
             List {
                 Section {
                     ForEach(Array(store.draft.lines.enumerated()), id: \.element.id) { index, line in
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(String(format: "%02d", index + 1))
-                                .font(Theme.futura(13, .bold, relativeTo: .footnote))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.brass)
-                                .frame(width: 24, alignment: .leading)
-                            Text(displayName(line)).font(Theme.body).foregroundStyle(Theme.text).lineLimit(1)
-                            Spacer(minLength: 8)
+                        AdaptiveRow(alignment: .firstTextBaseline) {
+                            Text(displayName(line)).font(Theme.name).foregroundStyle(Theme.text)
+                            RowSpacer()
                             Text(store.lineCostText(totals.line(line.id)))
-                                .font(Theme.subhead)
+                                .font(Theme.label)
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.muted)
                         }
@@ -35,7 +30,7 @@ struct ReorderSheet: View {
                     .onMove { store.moveLines(fromOffsets: $0, toOffset: $1) }
                 } footer: {
                     Text("Drag the handles to set the order the drink is built in.")
-                        .font(Theme.footnote)
+                        .font(Theme.detail)
                         .foregroundStyle(Theme.muted)
                 }
             }
@@ -47,7 +42,7 @@ struct ReorderSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Text("Done").font(Theme.emphasis) }
+                    Button { dismiss() } label: { Text("Done").font(Theme.button) }
                         .accessibilityIdentifier("reorderDone")
                 }
             }

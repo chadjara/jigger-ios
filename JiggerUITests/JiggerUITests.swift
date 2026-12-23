@@ -12,9 +12,10 @@ final class JiggerUITests: XCTestCase {
     // MARK: - Helpers
 
     @discardableResult
-    private func launch(reset: Bool = true, seed: String? = nil) -> XCUIApplication {
+    private func launch(reset: Bool = true, seed: String? = nil, textSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uitesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (reset ? ["-reset"] : [])
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         // Optional backup to preload (UI tests only; see JiggerApp).
         if let seed { app.launchEnvironment["JIGGER_SEED"] = seed }
         app.launch()
@@ -468,6 +469,42 @@ final class JiggerUITests: XCTestCase {
             XCTAssertEqual(keyboard.frame.minX, window.frame.minX, accuracy: 1, "keyboard is offset from the app")
             dismissKeyboard()
         }
+    }
+
+    /// At the largest accessibility text size nothing runs off the side of the screen, and the main
+    /// controls can still be reached and used.
+    func testMainControlsWorkAtTheLargestTextSize() {
+        launch(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let window = app.windows.firstMatch.frame
+        XCTAssertEqual(text("drinkCost"), "$3.69")
+        XCTAssertEqual(text("suggestedPrice"), "$18.47")
+        for id in ["drinkCost", "suggestedPrice", "row0.name", "row0.cost", "addIngredient", "addFromLibrary", "recipeWaste",
+                   "targetPct", "menuPrice", "bevCostPct", "grossProfit", "servings.100", "sharePDF"] {
+            let e = element(id)
+            XCTAssertTrue(e.waitForExistence(timeout: 5), "\(id) not found")
+            XCTAssertGreaterThanOrEqual(e.frame.minX, window.minX, "\(id) runs off the left edge")
+            XCTAssertLessThanOrEqual(e.frame.maxX, window.maxX, "\(id) runs off the right edge")
+        }
+        let row = element("row0.name")
+        var tries = 0
+        while !row.isHittable && tries < 6 { app.swipeUp(); tries += 1 }
+        row.tap()
+        XCTAssertTrue(app.buttons["editor.done"].firstMatch.waitForExistence(timeout: 5), "ingredient editor didn't open")
+        XCTAssertTrue(app.buttons["editor.done"].firstMatch.isHittable, "Done can't be reached")
+        closeEditor()
+    }
+
+    /// The bottom bar stays away while the result is on screen, takes over once it has scrolled off, and
+    /// leads back to it.
+    func testBottomBarAppearsOnlyAfterTheResultScrollsAway() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPad keeps the result beside the ingredients")
+        launch()
+        XCTAssertFalse(element("showSummary").exists, "the bar repeats a result that's already on screen")
+        app.swipeUp()
+        XCTAssertTrue(element("showSummary").waitForExistence(timeout: 5), "bar didn't appear")
+        tap("showSummary")
+        XCTAssertTrue(element("showSummary").waitForNonExistence(timeout: 5), "bar didn't leave")
+        XCTAssertTrue(element("drinkCost").isHittable, "didn't go back to the result")
     }
 
     /// iPad: sidebar navigation with the calculator and summary side by side.

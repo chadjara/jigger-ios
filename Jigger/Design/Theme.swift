@@ -3,37 +3,46 @@ import UIKit
 
 /// Design tokens: every colour, typeface and measurement the app uses lives here.
 ///
-/// The look is a bar's spec sheet rather than a dashboard: charcoal paper, brass ink, Futura set
-/// in a few deliberate sizes, hairline rules instead of boxes, and numbers that read from across the bar.
+/// The look: warm charcoal, soft cards and one confident number at a time. Futura (it ships with iOS)
+/// is the voice of the app: titles, drink names, buttons and prices. San Francisco does the reading:
+/// details, labels and everything people type. Brass is kept for the main action and the price to charge.
 enum Theme {
-    // MARK: Colour (light, dark). Values match the Jigger website.
-    static let bg = dynamic(0xF3F2EF, 0x1A1918)
-    static let surface = dynamic(0xFFFFFF, 0x232120)
-    static let raised = dynamic(0xF8F7F4, 0x2B2927)
-    static let sunken = dynamic(0xECEAE5, 0x161514)
-    static let line = dynamic(0xDCD8D0, 0x3A3734)
-    static let lineStrong = dynamic(0xC4BEB3, 0x4D4945)
-    static let text = dynamic(0x1E1C1A, 0xEFE9DF)
-    static let muted = dynamic(0x6B655C, 0xABA397)
-    static let faint = dynamic(0x8F887D, 0x847D72)
-    static let brass = dynamic(0x8A6A2B, 0xCDA65E)
-    static let brassStrong = dynamic(0x6E5320, 0xE3C383)
-    static let onBrass = dynamic(0xFFFFFF, 0x1A1918)
-    static let danger = dynamic(0xB0412E, 0xE8907E)
-    static let good = dynamic(0x3E7A3B, 0x9CC79A)
-    static let warn = dynamic(0x9A6A12, 0xE2B866)
+    // MARK: Colour (light, dark)
+    static let bg = dynamic(0xF4F2EE, 0x131211)
+    static let surface = dynamic(0xFFFFFF, 0x1F1D1B)
+    /// Fields and quiet buttons, sitting on a card.
+    static let well = dynamic(0xF0EDE7, 0x2C2926)
+    /// Quiet buttons sitting straight on the background, and notices.
+    static let raised = dynamic(0xE8E4DC, 0x2C2926)
+    static let line = dynamic(0xE4E0D8, 0x34302C)
+    static let text = dynamic(0x1E1C1A, 0xF3EEE5)
+    static let muted = dynamic(0x625C53, 0xB3AB9F)
+    static let faint = dynamic(0x716A60, 0x968E82)
+    static let brass = dynamic(0x856423, 0xD2AB62)
+    static let brassStrong = dynamic(0x6A4F1A, 0xE6C888)
+    static let onBrass = dynamic(0xFFFFFF, 0x1A1714)
+    static let danger = dynamic(0xB0412E, 0xEE9A88)
+    static let good = dynamic(0x35703A, 0x9FCB9C)
+    static let warn = dynamic(0x8A5C0B, 0xE4BB6C)
 
-    // MARK: Measurements
-    /// Corners stay nearly square: printed menus and bar tickets, not app-store bubbles.
-    static let corner: CGFloat = 3
+    /// Shades for the cost strip: the ingredient that costs most is strongest, the rest step back.
+    static func share(rank: Int) -> Color {
+        text.opacity([1, 0.62, 0.44, 0.32, 0.23][min(rank, 4)])
+    }
+
+    // MARK: Measurements (an 8-point grid)
+    static let corner: CGFloat = 16
+    static let controlCorner: CGFloat = 12
     static let gutter: CGFloat = 20
-    static let rowSpacing: CGFloat = 18
+    static let cardPadding: CGFloat = 20
+    static let sectionSpacing: CGFloat = 32
     static let hairline: CGFloat = 1
-    static let summaryWidth: CGFloat = 380
-    /// Letter spacing for the small capitals used as labels.
-    static let capsTracking: CGFloat = 1.6
+    static let tapTarget: CGFloat = 44
+    static let resultWidth: CGFloat = 400
+    /// Widest a single column of cards gets before it starts to look stretched.
+    static let columnWidth: CGFloat = 720
 
-    // MARK: Type (Futura throughout; it ships with iOS, so nothing is bundled)
+    // MARK: Type
 
     /// Futura in one of its installed cuts, scaled with Dynamic Type relative to `style`.
     static func futura(_ size: CGFloat, _ cut: FuturaCut = .medium, relativeTo style: Font.TextStyle = .body) -> Font {
@@ -43,19 +52,16 @@ enum Theme {
         return .system(style).weight(cut == .bold || cut == .condensedBold ? .bold : .regular)
     }
 
-    static let body = futura(16, relativeTo: .body)
-    static let callout = futura(15, relativeTo: .callout)
-    static let subhead = futura(14, relativeTo: .subheadline)
-    static let footnote = futura(13, relativeTo: .footnote)
-    static let caption = futura(12, relativeTo: .caption)
-    static let caps = futura(11, relativeTo: .caption2)
-    static let emphasis = futura(16, .bold, relativeTo: .body)
-    static let note = futura(13, .italic, relativeTo: .footnote)
+    /// Drink and ingredient names in lists.
+    static let name = futura(18, relativeTo: .body)
+    static let button = futura(16, .bold, relativeTo: .body)
+    static let buttonSmall = futura(15, .bold, relativeTo: .subheadline)
+    static let section = futura(21, .bold, relativeTo: .title3)
 
-    /// What people type is set in the system font (San Francisco), like every Apple app, so numbers and
-    /// names read and edit naturally with Dynamic Type. Futura stays for labels, titles and figures.
-    static let input = Font.body
-    static let inputSmall = Font.subheadline
+    static let body = Font.body
+    static let label = Font.subheadline
+    static let detail = Font.footnote
+    static let caption = Font.caption
 
     /// Prices and totals: heavy, condensed, unmistakable.
     static func figure(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> Font {
@@ -99,13 +105,6 @@ extension UIColor {
     }
 }
 
-extension View {
-    /// Small tracked capitals for labels ("PRICE PAID"). Use only on fixed captions, never on values.
-    func capsLabel(_ color: Color = Theme.muted) -> some View {
-        font(Theme.caps).tracking(Theme.capsTracking).textCase(.uppercase).foregroundStyle(color)
-    }
-}
-
 /// Puts Futura into the UIKit-drawn chrome SwiftUI can't style directly.
 enum ChromeAppearance {
     static func apply() {
@@ -126,6 +125,5 @@ enum ChromeAppearance {
         let segment = Theme.uiFutura(14, .medium, style: .subheadline)
         UISegmentedControl.appearance().setTitleTextAttributes([.font: segment], for: .normal)
         UISegmentedControl.appearance().setTitleTextAttributes([.font: Theme.uiFutura(14, .bold, style: .subheadline)], for: .selected)
-
     }
 }

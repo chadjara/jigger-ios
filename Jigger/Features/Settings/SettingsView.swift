@@ -20,12 +20,9 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("setCurrency")
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Target beverage cost")
-                        Spacer()
-                        JField(label: nil, text: targetBinding, placeholder: "20", suffix: "%", invalid: targetInvalid,
-                               identifier: "setTarget", spokenLabel: "Default target beverage cost")
-                            .frame(width: 110)
+                    LabeledContent("Target beverage cost") {
+                        NumberField<FieldFocus>(text: targetBinding, placeholder: "20", suffix: "%", invalid: targetInvalid, plain: true,
+                                                identifier: "setTarget", spokenLabel: "Default target beverage cost")
                     }
                     if targetInvalid {
                         FieldMessage(text: checkTargetPct(targetText).error ?? "Enter a target between 1 and 99%",
@@ -45,17 +42,9 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("setTheme")
             } header: {
-                Text("Defaults").capsLabel()
+                Text("Defaults")
             } footer: {
-                Text("Used for new recipes and how prices are shown.").font(Theme.footnote)
-            }
-
-            Section {
-                Text("Costs are always calculated from exactly what you typed, using exact unit factors. When you switch between oz and mL, pours are shown using the bar convention of 1 oz ≈ 30 mL (1.5 oz shows as 45 mL), and switching never changes what you entered. Fluid ounces measure volume; “oz wt” measures weight.")
-                    .font(Theme.subhead)
-                    .foregroundStyle(Theme.muted)
-            } header: {
-                Text("How conversions work").capsLabel()
+                Text("Used for new recipes and how prices are shown.")
             }
 
             Section {
@@ -64,30 +53,30 @@ struct SettingsView: View {
                 Button("Import backup") { showImporter = true }
                     .accessibilityIdentifier("importData")
             } header: {
-                Text("Back up your data").capsLabel()
+                Text("Back up your data")
             } footer: {
-                Text("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.").font(Theme.footnote)
+                Text("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.")
             }
 
             Section {
                 Button("Delete all data", role: .destructive) { confirmReset = true }
                     .accessibilityIdentifier("resetData")
             } header: {
-                Text("Start over").capsLabel()
+                Text("Start over")
             } footer: {
-                Text("Deletes every saved recipe and ingredient from this device. Settings are kept.").font(Theme.footnote)
+                Text("Deletes every saved recipe and ingredient from this device. Settings are kept.")
             }
 
             Section {
+                NavigationLink("How conversions work") { ConversionsView() }
+                    .accessibilityIdentifier("conversions")
                 LabeledContent("Version", value: appVersion)
-                Text("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
-                    .font(Theme.footnote)
-                    .foregroundStyle(Theme.muted)
             } header: {
-                Text("About").capsLabel()
+                Text("About")
+            } footer: {
+                Text("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
             }
         }
-        .font(Theme.body)
         .scrollContentBackground(.hidden)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Settings")
@@ -139,6 +128,24 @@ struct SettingsView: View {
             return
         }
         store.importBackup(data)
+    }
+}
+
+/// How oz, mL and weights are handled, for anyone checking the math.
+private struct ConversionsView: View {
+    var body: some View {
+        List {
+            Section {
+                Text("Costs are always calculated from exactly what you typed, using exact unit factors.")
+                Text("When you switch between oz and mL, pours are shown using the bar convention of 1 oz ≈ 30 mL, so 1.5 oz shows as 45 mL. Switching never changes what you entered.")
+                Text("Fluid ounces measure volume; “oz wt” measures weight.")
+            }
+            .listRowBackground(Theme.surface)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg.ignoresSafeArea())
+        .navigationTitle("Conversions")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

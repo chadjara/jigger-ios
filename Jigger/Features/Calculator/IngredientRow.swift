@@ -2,13 +2,16 @@ import SwiftUI
 import JiggerCore
 import JiggerEngine
 
-/// One numbered line on the spec sheet: name, pour and package at a glance, and what the pour costs.
+/// One ingredient: name, pour and package at a glance, and what the pour costs.
 /// Tap to edit it in a form; touch and hold for duplicate, move and delete.
 struct IngredientRow: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     let line: Line
     let index: Int
     let totals: RecipeTotals
+    /// The row's shade in the cost strip, by share of cost.
+    let rank: Int?
     let open: () -> Void
     /// Opens the drag-to-reorder list.
     let onReorder: () -> Void
@@ -20,53 +23,50 @@ struct IngredientRow: View {
         let hasError = !(result?.errors.isEmpty ?? true)
         let name = resolved.name
 
-        HStack(alignment: .center, spacing: 14) {
-            Text(String(format: "%02d", index + 1))
-                .font(Theme.futura(13, .bold, relativeTo: .footnote))
-                .monospacedDigit()
-                .foregroundStyle(hasError ? Theme.danger : Theme.brass)
-                .frame(width: 24, alignment: .leading)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Capsule()
+                .fill(hasError ? Theme.danger : rank.map(Theme.share) ?? Theme.line)
+                .frame(width: 4, height: 16)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(name.isEmpty ? "New ingredient" : name)
-                    .font(Theme.body)
-                    .foregroundStyle(name.isEmpty ? Theme.faint : Theme.text)
-                    .lineLimit(1)
-                    .accessibilityIdentifier(id("name"))
-                Text(detail(resolved, result))
-                    .font(Theme.caption)
-                    .foregroundStyle(hasError ? Theme.danger : Theme.muted)
-                    .lineLimit(2)
-                    .accessibilityIdentifier(hasError ? id("error") : id("detail"))
-                if item != nil {
-                    Text(line.priceOverride ? "Custom price · My Ingredients" : "From My Ingredients")
-                        .font(Theme.caption)
-                        .foregroundStyle(Theme.brass)
-                        .accessibilityIdentifier(id("tag"))
+            AdaptiveRow(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(name.isEmpty ? "New ingredient" : name)
+                        .font(Theme.name)
+                        .foregroundStyle(name.isEmpty ? Theme.faint : Theme.text)
+                        .accessibilityIdentifier(id("name"))
+                    Text(detail(resolved, result))
+                        .font(Theme.detail)
+                        .foregroundStyle(hasError ? Theme.danger : Theme.muted)
+                        .accessibilityIdentifier(hasError ? id("error") : id("detail"))
+                    if item != nil {
+                        Label(line.priceOverride ? "Custom price" : "My Ingredients", systemImage: "bookmark.fill")
+                            .labelStyle(TagLabelStyle())
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(line.priceOverride ? "From My Ingredients, custom price" : "From My Ingredients")
+                            .accessibilityIdentifier(id("tag"))
+                    }
                 }
+                .fixedSize(horizontal: false, vertical: true)
+                RowSpacer()
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                    PriceText(value: store.lineCostText(result), font: Theme.figure(23, relativeTo: .title3),
+                              color: result?.status == .ok ? Theme.text : Theme.faint, identifier: id("cost"))
+                    if let share = totals.shares[line.id], share > 0 {
+                        Text(formatPct(share, places: 0)).font(Theme.caption).foregroundStyle(Theme.faint)
+                            .accessibilityLabel(store.lineShareText(result, totals: totals))
+                    }
+                }
+                .layoutPriority(1)
             }
-
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(store.lineCostText(result))
-                    .font(Theme.figure(22, relativeTo: .title3))
-                    .monospacedDigit()
-                    .foregroundStyle(result?.status == .ok ? Theme.text : Theme.faint)
-                    .accessibilityIdentifier(id("cost"))
-                Text(store.lineShareText(result, totals: totals))
-                    .font(Theme.caption)
-                    .foregroundStyle(Theme.faint)
-            }
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.faint)
-                .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 14)
+        .padding(.horizontal, Theme.cardPadding)
+        .padding(.vertical, 16)
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
         .contextMenu { menu }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
@@ -104,6 +104,18 @@ struct IngredientRow: View {
     }
 
     private func id(_ part: String) -> String { "row\(index).\(part)" }
+}
+
+/// A small icon and caption, set close together.
+struct TagLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            configuration.icon.imageScale(.small)
+            configuration.title
+        }
+        .font(Theme.caption)
+        .foregroundStyle(Theme.faint)
+    }
 }
 
 extension LineMove {
