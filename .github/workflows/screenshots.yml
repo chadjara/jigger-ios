@@ -153,6 +153,7 @@ jobs:
               -resultBundlePath "results/$DEVICE.xcresult" \
               -only-testing:JiggerUITests/ScreenshotTests \
               -parallel-testing-enabled NO \
+              -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 \
               -quiet; then
               status=1
             fi

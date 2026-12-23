@@ -52,14 +52,16 @@ final class ScreenshotTests: XCTestCase {
 
     /// Every screen in dark, light and at the largest text size, for checking the design by eye.
     /// Runs only with "review" ticked in the Screenshots workflow; these never go to the App Store.
-    func testDesignReview() throws {
+    /// One test per look, so a problem in one doesn't cost the others.
+    func testDesignReviewDark() throws { try review("dark", theme: "dark", textSize: "UICTContentSizeCategoryL") }
+    func testDesignReviewLight() throws { try review("light", theme: "light", textSize: "UICTContentSizeCategoryL") }
+    func testDesignReviewLargestText() throws {
+        try review("large", theme: "dark", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+
+    private func review(_ look: String, theme: String, textSize: String) throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["JIGGER_REVIEW"] == "1", "Design review captures only")
-        continueAfterFailure = true   // one screen that won't open shouldn't cost the rest
-        for (look, theme, size) in [("dark", "dark", "UICTContentSizeCategoryL"),
-                                    ("light", "light", "UICTContentSizeCategoryL"),
-                                    ("large", "dark", "UICTContentSizeCategoryAccessibilityXXXL")] {
-            captureEveryScreen(look: look, theme: theme, textSize: size)
-        }
+        captureEveryScreen(look: look, theme: theme, textSize: textSize)
     }
 
     private func captureEveryScreen(look: String, theme: String, textSize: String) {
