@@ -48,8 +48,8 @@ YOUR RECIPES, YOUR BOTTLES
 • A custom price in one recipe is never overwritten
 • Back up and restore with a simple JSON file
 
-PRIVATE BY DESIGN
-No account, no ads, no tracking. Everything stays on your device and works offline.
+NO ACCOUNT, NO ADS
+Works offline. The developer doesn't collect your information.
 
 Figures cover ingredient and listed additional costs only. They don't include labor, rent, taxes or overhead. The included Classic Margarita example uses illustrative prices.
 
