@@ -159,17 +159,8 @@ struct IngredientEditor: View {
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 if dim == .volume {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(Catalog.pours(for: store.settings.displayUnit), id: \.self) { pour in
-                                Chip(title: pour, selected: store.isPourSelected(line, pour), identifier: "editor.pour.\(pour)") {
-                                    store.tapPour(line.id, pour)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .accessibilityLabel("Common pours")
+                    PourChips(pours: Catalog.pours(for: store.settings.displayUnit),
+                              isSelected: { store.isPourSelected(line, $0) }, choose: { store.tapPour(line.id, $0) })
                 }
                 if let note = store.enteredAsNote(line) {
                     Text(note).font(Theme.detail).foregroundStyle(Theme.muted).accessibilityIdentifier("editor.enteredAs")
@@ -334,4 +325,38 @@ struct IngredientEditor: View {
 private extension View {
     /// The editor declares its own keyboard bar (with fraction keys), so it only adds drag-to-dismiss.
     func keyboardDoneBarless() -> some View { scrollDismissesKeyboard(.interactively) }
+}
+
+/// The common pours: one row where they all fit, otherwise rows of four, so none is ever hidden.
+private struct PourChips: View {
+    let pours: [String]
+    let isSelected: (String) -> Bool
+    let choose: (String) -> Void
+    private let columns = 4
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { ForEach(pours, id: \.self) { chip($0) } }
+            VStack(spacing: 8) {
+                ForEach(Array(stride(from: 0, to: pours.count, by: columns)), id: \.self) { start in
+                    HStack(spacing: 8) {
+                        ForEach(start..<(start + columns), id: \.self) { i in
+                            if i < pours.count {
+                                chip(pours[i], expands: true)
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Common pours")
+    }
+
+    private func chip(_ pour: String, expands: Bool = false) -> some View {
+        Chip(title: pour, selected: isSelected(pour), expands: expands, identifier: "editor.pour.\(pour)") { choose(pour) }
+    }
 }
