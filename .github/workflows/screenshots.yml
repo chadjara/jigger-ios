@@ -145,16 +145,13 @@ jobs:
             xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
               --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
             if ! TEST_RUNNER_JIGGER_SCREENSHOTS=1 TEST_RUNNER_JIGGER_SCREENSHOT_DEVICE="$([ "$DEVICE" = Duo ] && echo Duo)" \
-              xcodebuild test-without-building \
+              .github/scripts/run-tests.sh "results/$DEVICE.xcresult" \
               -project Jigger.xcodeproj -scheme Jigger \
               -destination "id=$UDID" \
               -destination-timeout 180 \
               -derivedDataPath DerivedData \
-              -resultBundlePath "results/$DEVICE.xcresult" \
               -only-testing:JiggerUITests/ScreenshotTests \
-              -parallel-testing-enabled NO \
-              -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 \
-              -quiet; then
+              -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900; then
               status=1
             fi
             # Failure reasons go to the run summary (xcodebuild -quiet hides them from the log).

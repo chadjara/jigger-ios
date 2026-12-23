@@ -83,26 +83,20 @@ jobs:
         if: env.FULL != 'true'
         run: |
           set -o pipefail
-          xcodebuild test-without-building \
+          .github/scripts/run-tests.sh results/iPhone.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPHONE_UDID" \
             -derivedDataPath DerivedData \
-            -resultBundlePath results/iPhone.xcresult \
-            -only-testing:JiggerTests \
-            -parallel-testing-enabled NO \
-            -quiet
+            -only-testing:JiggerTests
 
       - name: Test on iPhone simulator (unit, engine, core and UI tests)
         if: env.FULL == 'true'
         run: |
           set -o pipefail
-          xcodebuild test-without-building \
+          .github/scripts/run-tests.sh results/iPhone.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPHONE_UDID" \
-            -derivedDataPath DerivedData \
-            -resultBundlePath results/iPhone.xcresult \
-            -parallel-testing-enabled NO \
-            -quiet
+            -derivedDataPath DerivedData
 
       - name: Test counts
         if: always()
@@ -185,18 +179,15 @@ jobs:
       - name: Test on iPad simulator (sidebar layout)
         run: |
           set -o pipefail
-          xcodebuild test-without-building \
+          .github/scripts/run-tests.sh results/iPad.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$IPAD_UDID" \
             -derivedDataPath DerivedData \
-            -resultBundlePath results/iPad.xcresult \
             -only-testing:JiggerUITests/JiggerUITests/testIPadShowsSidebarAndSummaryBesideTheCalculator \
             -only-testing:JiggerUITests/JiggerUITests/testAppFillsTheScreenAndTheKeyboardLinesUp \
             -only-testing:JiggerUITests/JiggerUITests/testIngredientEditorOpensAndCloses \
             -only-testing:JiggerUITests/JiggerUITests/testAddAnIngredientInMyIngredients \
-            -only-testing:JiggerUITests/JiggerUITests/testMainControlsWorkAtTheLargestTextSize \
-            -parallel-testing-enabled NO \
-            -quiet
+            -only-testing:JiggerUITests/JiggerUITests/testMainControlsWorkAtTheLargestTextSize
 
       - name: Swap to the iPhone Duo simulator
         if: ${{ !cancelled() }}   # Duo results are useful even when an iPad test fails
@@ -209,11 +200,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
-          xcodebuild test-without-building \
+          .github/scripts/run-tests.sh results/Duo.xcresult \
             -project Jigger.xcodeproj -scheme Jigger \
             -destination "id=$DUO_UDID" \
             -derivedDataPath DerivedData \
-            -resultBundlePath results/Duo.xcresult \
             -only-testing:JiggerUITests/JiggerUITests/testAppFillsTheScreenAndTheKeyboardLinesUp \
             -only-testing:JiggerUITests/JiggerUITests/testFirstLaunchShowsTheMargaritaExampleWithCorrectTotals \
             -only-testing:JiggerUITests/JiggerUITests/testNumberFieldsUseANumberKeyboard \
@@ -222,9 +212,7 @@ jobs:
             -only-testing:JiggerUITests/JiggerUITests/testAddAnIngredientInMyIngredients \
             -only-testing:JiggerUITests/JiggerUITests/testIngredientEditorOpensAndCloses \
             -only-testing:JiggerUITests/JiggerUITests/testMainControlsWorkAtTheLargestTextSize \
-            -only-testing:JiggerUITests/JiggerUITests/testBottomBarAppearsOnlyAfterTheResultScrollsAway \
-            -parallel-testing-enabled NO \
-            -quiet
+            -only-testing:JiggerUITests/JiggerUITests/testBottomBarAppearsOnlyAfterTheResultScrollsAway
 
       - name: Test counts
         if: always()
