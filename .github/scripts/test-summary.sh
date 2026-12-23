@@ -16,6 +16,20 @@ print("### %s: %s (%s tests: %s passed, %s failed, %s skipped)" % (
     label, s.get("result", "?"), s.get("totalTestCount", "?"), s.get("passedTests", "?"),
     s.get("failedTests", "?"), s.get("skippedTests", "?")))
 
+try:
+    tests = json.loads(subprocess.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", bundle, "--compact"],
+                                      capture_output=True, text=True, timeout=120).stdout)
+    def cases(nodes):
+        for n in nodes or []:
+            if n.get("nodeType") == "Test Case":
+                yield n
+            else:
+                yield from cases(n.get("children"))
+    slow = sorted(cases(tests.get("testNodes")), key=lambda n: -(n.get("durationInSeconds") or 0))[:5]
+    print("Slowest: " + ", ".join("%s %ds" % (n.get("name"), n.get("durationInSeconds") or 0) for n in slow))
+except Exception as e:
+    print("(no durations: %s)" % e)
+
 def flatten(acts, depth=0):
     for a in acts or []:
         yield "  " * depth + a.get("title", "").strip()

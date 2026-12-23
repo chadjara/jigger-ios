@@ -131,6 +131,7 @@ jobs:
         env:
           DEVICES: ${{ inputs.devices || 'iPhone iPad Duo' }}
           TEST_RUNNER_JIGGER_REVIEW: ${{ inputs.review && '1' || '' }}
+          TEST_LIMIT_MINUTES: ${{ inputs.review && '14' || '40' }}
         run: |
           status=0
           for DEVICE in $DEVICES; do
@@ -151,7 +152,7 @@ jobs:
               -destination-timeout 180 \
               -derivedDataPath DerivedData \
               -only-testing:JiggerUITests/ScreenshotTests \
-              -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900; then
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600; then
               status=1
             fi
             # Failure reasons go to the run summary (xcodebuild -quiet hides them from the log).
