@@ -232,7 +232,7 @@ struct CalculatorView: View {
                     focus = nil
                     if let id = store.addLine() { editing = EditorTarget(id: id, focus: .name) }
                 } label: {
-                    Text("Add ingredient").lineLimit(1).minimumScaleFactor(0.8)
+                    Text("Add ingredient").lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                 }
                 .buttonStyle(JButtonStyle(prominent: true, expands: true))
                 .accessibilityIdentifier("addIngredient")
@@ -291,15 +291,18 @@ private struct FloatingCostBar: View {
 
     var body: some View {
         let shown = scrolledAway.value && !typing
-        ZStack(alignment: .bottom) {
+        ZStack {
             if shown {
-                // The page fades out behind the bar instead of showing half a line above and below it.
-                LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 112)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
                 CostBar(totals: totals, showResult: showResult)
+                    .frame(maxWidth: .infinity)
+                    // The page fades out behind the bar instead of showing half a line around it.
+                    .background {
+                        LinearGradient(stops: [.init(color: Theme.bg.opacity(0), location: 0), .init(color: Theme.bg, location: 0.5)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .padding(.top, -24)
+                            .ignoresSafeArea(edges: .bottom)
+                            .allowsHitTesting(false)
+                    }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }

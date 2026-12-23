@@ -142,6 +142,24 @@ struct NumberField<Focus: Hashable>: View {
     }
 }
 
+/// A choice in a form: a menu normally. At the accessibility text sizes a menu cuts its value short, so the
+/// choices open on their own page, where they can wrap.
+private struct FormPickerStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content.pickerStyle(.navigationLink)
+        } else {
+            content.pickerStyle(.menu).tint(Theme.muted)
+        }
+    }
+}
+
+extension View {
+    func formPickerStyle() -> some View { modifier(FormPickerStyle()) }
+}
+
 // MARK: - Messages and keyboard
 
 /// A message under an input: an error (red) when the entry can't be used, a warning (amber) when it's

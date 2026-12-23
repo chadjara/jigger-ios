@@ -241,8 +241,7 @@ struct IngredientEditor: View {
                 }
                 Text("Custom size or unit…").tag("custom")
             }
-            .pickerStyle(.menu)
-            .tint(Theme.muted)
+            .formPickerStyle()
             .accessibilityIdentifier("editor.package")
         } else {
             LabeledContent("Package size") {
@@ -253,8 +252,7 @@ struct IngredientEditor: View {
                                               set: { store.setSizeUnit(line.id, $0) })) {
                 ForEach(Catalog.packageUnits, id: \.self) { u in Text(u.label).tag(u) }
             }
-            .pickerStyle(.menu)
-            .tint(Theme.muted)
+            .formPickerStyle()
             .accessibilityIdentifier("editor.sizeUnit")
             Button("Use bottle sizes") { store.usePresetPackages(line.id) }
         }

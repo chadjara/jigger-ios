@@ -163,8 +163,7 @@ struct LibraryItemEditor: View {
                     Picker("Unit", selection: $unit) {
                         ForEach(Catalog.packageUnits, id: \.self) { u in Text(u.label).tag(u) }
                     }
-                    .pickerStyle(.menu)
-                    .tint(Theme.muted)
+                    .formPickerStyle()
                     .accessibilityIdentifier("libEditor.unit")
                 } header: {
                     Text("What you paid")

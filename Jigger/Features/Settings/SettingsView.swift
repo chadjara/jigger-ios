@@ -19,6 +19,7 @@ struct SettingsView: View {
                     Picker("Currency", selection: Binding(get: { store.settings.currency }, set: { store.setCurrency($0) })) {
                         ForEach(Catalog.currencies) { c in Text("\(c.name) (\(c.code))").tag(c.code) }
                     }
+                    .formPickerStyle()
                     .accessibilityIdentifier("setCurrency")
                     VStack(alignment: .leading, spacing: 6) {
                         LabeledContent("Target beverage cost") {
@@ -36,11 +37,13 @@ struct SettingsView: View {
                         Text("Fluid ounces (oz)").tag("floz")
                         Text("Milliliters (mL)").tag("ml")
                     }
+                    .formPickerStyle()
                     Picker("Appearance", selection: Binding(get: { store.settings.theme }, set: { store.setTheme($0) })) {
                         Text("Dark").tag(AppTheme.dark)
                         Text("Light").tag(AppTheme.light)
                         Text("Match my device").tag(AppTheme.system)
                     }
+                    .formPickerStyle()
                     .accessibilityIdentifier("setTheme")
                 } header: {
                     Text("Defaults")
