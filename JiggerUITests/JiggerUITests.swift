@@ -120,7 +120,8 @@ final class JiggerUITests: XCTestCase {
     }
 
     /// Scrolls until the field is in view and not covered (e.g. by a sheet's bottom Done bar), as a person
-    /// would before tapping it.
+    /// would before tapping it. A field peeking out at the very top counts as hidden too: a tap that close to
+    /// the edge of the screen is iOS's "scroll to top", not a tap on the field.
     private func revealField(_ f: XCUIElement) {
         let bar = app.buttons["editor.done"].firstMatch
         // `isHittable` can still say yes for a field sitting under the bar, so compare positions instead.
@@ -129,11 +130,22 @@ final class JiggerUITests: XCTestCase {
             if bar.exists { return f.frame.maxY > bar.frame.minY - 8 }
             return !f.isHittable
         }
+        func aboveTheTop() -> Bool { f.exists && f.frame.minY < app.windows.firstMatch.frame.minY + 100 }
         var tries = 0
-        while covered() && tries < 5 {
-            scrollSheetUp(above: bar)
+        while tries < 5 {
+            if aboveTheTop() { scrollSheetDown() } else if covered() { scrollSheetUp(above: bar) } else { break }
             tries += 1
         }
+    }
+
+    /// Drags a scrolled-down sheet's content back down by 150 pt, slowly like `scrollSheetUp`.
+    private func scrollSheetDown() {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let window = app.windows.firstMatch.frame
+        let start = origin.withOffset(CGVector(dx: window.midX, dy: window.minY + 200))
+        let end = origin.withOffset(CGVector(dx: window.midX, dy: window.minY + 350))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        Thread.sleep(forTimeInterval: 0.5)
     }
 
     /// Drags the open sheet's content up by about 250 pt, slowly so it doesn't fling: the list stops where
