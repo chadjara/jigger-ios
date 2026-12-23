@@ -194,6 +194,7 @@ jobs:
             -only-testing:JiggerUITests/JiggerUITests/testAppFillsTheScreenAndTheKeyboardLinesUp \
             -only-testing:JiggerUITests/JiggerUITests/testIngredientEditorOpensAndCloses \
             -only-testing:JiggerUITests/JiggerUITests/testAddAnIngredientInMyIngredients \
+            -only-testing:JiggerUITests/JiggerUITests/testMainControlsWorkAtTheLargestTextSize \
             -parallel-testing-enabled NO \
             -quiet
 
@@ -220,6 +221,8 @@ jobs:
             -only-testing:JiggerUITests/JiggerUITests/testKeyboardCanBeClosedOnSettings \
             -only-testing:JiggerUITests/JiggerUITests/testAddAnIngredientInMyIngredients \
             -only-testing:JiggerUITests/JiggerUITests/testIngredientEditorOpensAndCloses \
+            -only-testing:JiggerUITests/JiggerUITests/testMainControlsWorkAtTheLargestTextSize \
+            -only-testing:JiggerUITests/JiggerUITests/testBottomBarAppearsOnlyAfterTheResultScrollsAway \
             -parallel-testing-enabled NO \
             -quiet
 

@@ -19,7 +19,6 @@ enum Theme {
     static let muted = dynamic(0x625C53, 0xB3AB9F)
     static let faint = dynamic(0x716A60, 0x968E82)
     static let brass = dynamic(0x856423, 0xD2AB62)
-    static let brassStrong = dynamic(0x6A4F1A, 0xE6C888)
     static let onBrass = dynamic(0xFFFFFF, 0x1A1714)
     static let danger = dynamic(0xB0412E, 0xEE9A88)
     static let good = dynamic(0x35703A, 0x9FCB9C)
