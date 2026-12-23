@@ -7,6 +7,7 @@ import JiggerEngine
 struct IngredientRow: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var markHeight: CGFloat = 16
     let line: Line
     let index: Int
     let totals: RecipeTotals
@@ -26,7 +27,7 @@ struct IngredientRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Capsule()
                 .fill(hasError ? Theme.danger : rank.map(Theme.share) ?? Theme.line)
-                .frame(width: 4, height: 16)
+                .frame(width: 4, height: markHeight)
                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 .accessibilityHidden(true)
 

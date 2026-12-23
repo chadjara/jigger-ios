@@ -99,11 +99,14 @@ struct CalculatorView: View {
                     CostSheetActions(focus: $focus)
                 }
                 .padding(Theme.gutter)
+                .padding(.bottom, 80)   // the end of the page scrolls clear of the bottom bar
                 .frame(maxWidth: Theme.columnWidth)
                 .frame(maxWidth: .infinity)
                 .tapBackgroundToDismissKeyboard()
             }
-            .safeAreaInset(edge: .bottom) {
+            // Floats over the page rather than insetting it: an inset would resize the scroll view, which can
+            // move the result back into view, which hides the bar again, without end.
+            .overlay(alignment: .bottom) {
                 // Out of the way while typing, so nothing crowds the keyboard and its Done bar.
                 if focus == nil && resultHidden {
                     CostBar(totals: totals) {
@@ -155,7 +158,7 @@ struct CalculatorView: View {
                 .accessibilityIdentifier("recipeName")
             Text(store.saveStatus.label)
                 .font(Theme.detail)
-                .foregroundStyle(store.saveStatus.isDirty ? Theme.warn : Theme.faint)
+                .foregroundStyle(store.saveStatus.isDirty ? Theme.muted : Theme.faint)
                 .accessibilityIdentifier("saveState")
         }
     }
@@ -196,6 +199,7 @@ struct CalculatorView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressedStyle())
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .accessibilityLabel("Reorder ingredients")
                         .accessibilityIdentifier("reorder")
                     }
@@ -218,7 +222,7 @@ struct CalculatorView: View {
                         .padding(Theme.cardPadding)
                 }
                 ForEach(Array(draft.lines.enumerated()), id: \.element.id) { index, line in
-                    if index > 0 { Hairline().padding(.leading, Theme.cardPadding + 16) }
+                    if index > 0 { Hairline().padding(.leading, Theme.cardPadding + 16).padding(.trailing, Theme.cardPadding) }
                     IngredientRow(line: line, index: index, totals: totals, rank: ranks[line.id],
                                   open: { focus = nil; editing = EditorTarget(id: line.id, focus: nil) },
                                   onReorder: { focus = nil; showReorder = true })
@@ -231,12 +235,13 @@ struct CalculatorView: View {
                     focus = nil
                     if let id = store.addLine() { editing = EditorTarget(id: id, focus: .name) }
                 } label: {
-                    Text("Add ingredient")
+                    Text("Add ingredient").lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .buttonStyle(JButtonStyle(prominent: true, expands: true))
                 .accessibilityIdentifier("addIngredient")
                 Button("From saved") { focus = nil; showPicker = true }
-                    .buttonStyle(JButtonStyle(expands: true))
+                    .buttonStyle(JButtonStyle(expands: typeSize.isAccessibilitySize))
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                     .accessibilityLabel("Add from My Ingredients")
                     .accessibilityIdentifier("addFromLibrary")
             }
@@ -253,7 +258,7 @@ struct CalculatorView: View {
     private func otherCosts(_ totals: RecipeTotals) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             WasteAllRow(focus: $focus).padding(Theme.cardPadding)
-            Hairline().padding(.leading, Theme.cardPadding)
+            Hairline().padding(.horizontal, Theme.cardPadding)
             AdditionalCostsSection(totals: totals, focus: $focus).padding(.horizontal, Theme.cardPadding)
         }
         .card(padding: 0)
@@ -306,7 +311,7 @@ private extension View {
     @ViewBuilder
     func floatingBar() -> some View {
         if #available(iOS 26.0, *) {
-            glassEffect(.regular, in: .capsule)
+            glassEffect(.regular.tint(Theme.surface.opacity(0.8)), in: .capsule)
         } else {
             background(.regularMaterial, in: Capsule())
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 4)

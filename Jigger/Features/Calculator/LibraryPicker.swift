@@ -51,6 +51,7 @@ struct LibraryPicker: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { dismiss() } label: { Text("Cancel").font(Theme.body) }
+                        .tint(Theme.text)
                 }
             }
         }

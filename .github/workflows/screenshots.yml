@@ -161,6 +161,7 @@ jobs:
             # Whatever was captured is kept, even if a later step of the test failed.
             if [ -d "results/$DEVICE.xcresult" ]; then
               xcrun xcresulttool export attachments --path "results/$DEVICE.xcresult" --output-path "attachments/$DEVICE" || true
+              python3 .github/scripts/hang-reports.py "attachments/$DEVICE" screenshots/hangs || true
               python3 .github/scripts/export-screenshots.py "attachments/$DEVICE" screenshots | tee -a "$GITHUB_STEP_SUMMARY" || true
             fi
             xcrun simctl shutdown "$UDID" || true

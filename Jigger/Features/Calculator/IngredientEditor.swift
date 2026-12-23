@@ -51,7 +51,7 @@ struct IngredientEditor: View {
                 }
             }
         }
-        .tint(Theme.brass)
+        .tint(Theme.text)
         .font(Theme.body)
         .onAppear {
             guard let f = focusOnOpen else { return }
@@ -83,7 +83,7 @@ struct IngredientEditor: View {
                         Text(store.lineShareText(result, totals: totals)).font(Theme.label).foregroundStyle(Theme.muted)
                     }
                 }
-                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
             }
             .listRowBackground(Color.clear)
 
@@ -131,9 +131,11 @@ struct IngredientEditor: View {
             } header: {
                 Text("What you paid")
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    FieldMessage(text: errors[.price], identifier: "editor.error.price")
-                    FieldMessage(text: errors[.size], identifier: "editor.error.size")
+                if errors[.price] != nil || errors[.size] != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        FieldMessage(text: errors[.price], identifier: "editor.error.price")
+                        FieldMessage(text: errors[.size], identifier: "editor.error.size")
+                    }
                 }
             }
             .listRowBackground(Theme.surface)
@@ -155,6 +157,7 @@ struct IngredientEditor: View {
                         .accessibilityLabel("Adjust pour by \(plainString(store.pourStep(line))) \(store.unitLabel(store.displayAmountUnit(line), pour: true))")
                         .accessibilityIdentifier("editor.stepper")
                 }
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 if dim == .volume {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
@@ -174,9 +177,11 @@ struct IngredientEditor: View {
             } header: {
                 Text("Used per drink")
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    FieldMessage(text: errors[.amount], identifier: "editor.error.amount")
-                    FieldMessage(text: warnings[.amount], kind: .warning, identifier: "editor.warning.amount")
+                if errors[.amount] != nil || warnings[.amount] != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        FieldMessage(text: errors[.amount], identifier: "editor.error.amount")
+                        FieldMessage(text: warnings[.amount], kind: .warning, identifier: "editor.warning.amount")
+                    }
                 }
             }
             .listRowBackground(Theme.surface)
@@ -208,6 +213,8 @@ struct IngredientEditor: View {
                 } label: {
                     Label("Remove ingredient", systemImage: "trash")
                 }
+                .foregroundStyle(Theme.danger)
+                .tint(Theme.danger)
                 .accessibilityIdentifier("editor.remove")
             }
             .listRowBackground(Theme.surface)
@@ -236,6 +243,7 @@ struct IngredientEditor: View {
                 Text("Custom size or unit…").tag("custom")
             }
             .pickerStyle(.menu)
+            .tint(Theme.muted)
             .accessibilityIdentifier("editor.package")
         } else {
             LabeledContent("Package size") {
@@ -247,6 +255,7 @@ struct IngredientEditor: View {
                 ForEach(Catalog.packageUnits, id: \.self) { u in Text(u.label).tag(u) }
             }
             .pickerStyle(.menu)
+            .tint(Theme.muted)
             .accessibilityIdentifier("editor.sizeUnit")
             Button("Use bottle sizes") { store.usePresetPackages(line.id) }
         }
@@ -266,6 +275,7 @@ struct IngredientEditor: View {
                 ForEach(Catalog.weightPourUnits, id: \.self) { u in Text(u.label).tag(u) }
             }
             .pickerStyle(.menu)
+            .tint(Theme.muted)
             .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("editor.amountUnit")

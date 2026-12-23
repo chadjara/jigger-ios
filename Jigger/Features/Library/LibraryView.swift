@@ -164,6 +164,7 @@ struct LibraryItemEditor: View {
                         ForEach(Catalog.packageUnits, id: \.self) { u in Text(u.label).tag(u) }
                     }
                     .pickerStyle(.menu)
+                    .tint(Theme.muted)
                     .accessibilityIdentifier("libEditor.unit")
                 } header: {
                     Text("What you paid")
@@ -187,6 +188,8 @@ struct LibraryItemEditor: View {
                             dismiss()
                             store.deleteLibraryItem(id)
                         } label: { Label("Delete ingredient", systemImage: "trash") }
+                            .foregroundStyle(Theme.danger)
+                            .tint(Theme.danger)
                             .accessibilityIdentifier("libEditor.delete")
                     }
                     .listRowBackground(Theme.surface)
@@ -204,7 +207,7 @@ struct LibraryItemEditor: View {
             .toolbar {
                 if existingID == nil {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Cancel") { dismiss() }.accessibilityIdentifier("libEditor.cancel")
+                        Button("Cancel") { dismiss() }.tint(Theme.text).accessibilityIdentifier("libEditor.cancel")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { save() } label: { Text("Save").font(Theme.button) }

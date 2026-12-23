@@ -14,69 +14,78 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                Picker("Currency", selection: Binding(get: { store.settings.currency }, set: { store.setCurrency($0) })) {
-                    ForEach(Catalog.currencies) { c in Text("\(c.name) (\(c.code))").tag(c.code) }
-                }
-                .accessibilityIdentifier("setCurrency")
-                VStack(alignment: .leading, spacing: 6) {
-                    LabeledContent("Target beverage cost") {
-                        NumberField<FieldFocus>(text: targetBinding, placeholder: "20", suffix: "%", invalid: targetInvalid, plain: true,
-                                                identifier: "setTarget", spokenLabel: "Default target beverage cost")
+            Group {
+                Section {
+                    Picker("Currency", selection: Binding(get: { store.settings.currency }, set: { store.setCurrency($0) })) {
+                        ForEach(Catalog.currencies) { c in Text("\(c.name) (\(c.code))").tag(c.code) }
                     }
-                    if targetInvalid {
-                        FieldMessage(text: checkTargetPct(targetText).error ?? "Enter a target between 1 and 99%",
-                                     identifier: "setTargetError")
-                    } else {
-                        FieldMessage(text: checkTargetPct(targetText).note, kind: .warning, identifier: "setTargetNote")
+                    .accessibilityIdentifier("setCurrency")
+                    VStack(alignment: .leading, spacing: 6) {
+                        LabeledContent("Target beverage cost") {
+                            NumberField<FieldFocus>(text: targetBinding, placeholder: "20", suffix: "%", invalid: targetInvalid, plain: true,
+                                                    identifier: "setTarget", spokenLabel: "Default target beverage cost")
+                        }
+                        if targetInvalid {
+                            FieldMessage(text: checkTargetPct(targetText).error ?? "Enter a target between 1 and 99%",
+                                         identifier: "setTargetError")
+                        } else {
+                            FieldMessage(text: checkTargetPct(targetText).note, kind: .warning, identifier: "setTargetNote")
+                        }
                     }
+                    Picker("Pour unit", selection: Binding(get: { store.settings.displayUnit }, set: { store.setDisplayUnit($0) })) {
+                        Text("Fluid ounces (oz)").tag("floz")
+                        Text("Milliliters (mL)").tag("ml")
+                    }
+                    Picker("Appearance", selection: Binding(get: { store.settings.theme }, set: { store.setTheme($0) })) {
+                        Text("Dark").tag(AppTheme.dark)
+                        Text("Light").tag(AppTheme.light)
+                        Text("Match my device").tag(AppTheme.system)
+                    }
+                    .accessibilityIdentifier("setTheme")
+                } header: {
+                    Text("Defaults")
+                } footer: {
+                    Text("Used for new recipes and how prices are shown.")
                 }
-                Picker("Pour unit", selection: Binding(get: { store.settings.displayUnit }, set: { store.setDisplayUnit($0) })) {
-                    Text("Fluid ounces (oz)").tag("floz")
-                    Text("Milliliters (mL)").tag("ml")
+
+                Section {
+                    Button { export() } label: { Label("Export backup (.json)", systemImage: "square.and.arrow.up") }
+                        .foregroundStyle(Theme.text)
+                        .accessibilityIdentifier("exportData")
+                    Button { showImporter = true } label: { Label("Import backup", systemImage: "square.and.arrow.down") }
+                        .foregroundStyle(Theme.text)
+                        .accessibilityIdentifier("importData")
+                } header: {
+                    Text("Back up your data")
+                } footer: {
+                    Text("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.")
                 }
-                Picker("Appearance", selection: Binding(get: { store.settings.theme }, set: { store.setTheme($0) })) {
-                    Text("Dark").tag(AppTheme.dark)
-                    Text("Light").tag(AppTheme.light)
-                    Text("Match my device").tag(AppTheme.system)
+
+                Section {
+                    Button(role: .destructive) { confirmReset = true } label: { Label("Delete all data", systemImage: "trash") }
+                        .foregroundStyle(Theme.danger)
+                        .tint(Theme.danger)
+                        .accessibilityIdentifier("resetData")
+                } header: {
+                    Text("Start over")
+                } footer: {
+                    Text("Deletes every saved recipe and ingredient from this device. Settings are kept.")
                 }
-                .accessibilityIdentifier("setTheme")
-            } header: {
-                Text("Defaults")
-            } footer: {
-                Text("Used for new recipes and how prices are shown.")
-            }
 
-            Section {
-                Button("Export backup (.json)") { export() }
-                    .accessibilityIdentifier("exportData")
-                Button("Import backup") { showImporter = true }
-                    .accessibilityIdentifier("importData")
-            } header: {
-                Text("Back up your data")
-            } footer: {
-                Text("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.")
+                Section {
+                    NavigationLink("How conversions work") { ConversionsView() }
+                        .accessibilityIdentifier("conversions")
+                    LabeledContent("Version", value: appVersion)
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
+                }
             }
-
-            Section {
-                Button("Delete all data", role: .destructive) { confirmReset = true }
-                    .accessibilityIdentifier("resetData")
-            } header: {
-                Text("Start over")
-            } footer: {
-                Text("Deletes every saved recipe and ingredient from this device. Settings are kept.")
-            }
-
-            Section {
-                NavigationLink("How conversions work") { ConversionsView() }
-                    .accessibilityIdentifier("conversions")
-                LabeledContent("Version", value: appVersion)
-            } header: {
-                Text("About")
-            } footer: {
-                Text("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
-            }
+            .listRowBackground(Theme.surface)
+            .listRowSeparatorTint(Theme.line)
         }
+        .tint(Theme.muted)
         .scrollContentBackground(.hidden)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Settings")

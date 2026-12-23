@@ -112,10 +112,10 @@ private struct RecipeRow: View {
         .accessibilityIdentifier("recipe.\(recipe.name)")
     }
 
-    /// "Costs $3.69 · Sells for $14.00"
+    /// "$3.69 cost · $14.00 price"
     private func detail(_ t: RecipeTotals) -> String {
-        let cost = "Costs \(store.money(t.drinkCost))"
+        let cost = "\(store.money(t.drinkCost)) cost"
         guard t.bevCostPct != nil else { return cost }
-        return cost + " · Sells for \(store.money(typed: recipe.menuPrice))"
+        return cost + " · \(store.money(typed: recipe.menuPrice)) price"
     }
 }

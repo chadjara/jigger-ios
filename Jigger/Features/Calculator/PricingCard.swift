@@ -15,7 +15,7 @@ struct PricingCard: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
                     AdaptiveRow {
-                        label("Target beverage cost")
+                        label("Target cost")
                         RowSpacer()
                         HStack(spacing: 12) {
                             NumberField(text: store.binding(.targetPct), placeholder: "20", suffix: "%",
@@ -111,7 +111,7 @@ struct BatchCard: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     AdaptiveRow {
-                        Text("Number of drinks").font(Theme.label).foregroundStyle(Theme.text)
+                        Text("Drinks").font(Theme.label).foregroundStyle(Theme.text)
                         RowSpacer()
                         HStack(spacing: 12) {
                             NumberField(text: store.binding(.servings), placeholder: "1", keyboard: .numberPad,

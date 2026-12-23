@@ -112,6 +112,16 @@ jobs:
             echo "### Draft PR: quick path (UI, iPad and iPhone Duo tests run once the PR is marked ready for review)" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Collect hang reports
+        if: failure()
+        run: |
+          for B in results/*.xcresult; do
+            [ -d "$B" ] || continue
+            D="attachments/$(basename "$B" .xcresult)"
+            xcrun xcresulttool export attachments --path "$B" --output-path "$D" || true
+            python3 .github/scripts/hang-reports.py "$D" "results/hangs/$(basename "$D")" || true
+          done
+
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v6
@@ -218,6 +228,16 @@ jobs:
         run: |
           .github/scripts/test-summary.sh "iPad" results/iPad.xcresult
           .github/scripts/test-summary.sh "iPhone Duo" results/Duo.xcresult
+
+      - name: Collect hang reports
+        if: failure()
+        run: |
+          for B in results/*.xcresult; do
+            [ -d "$B" ] || continue
+            D="attachments/$(basename "$B" .xcresult)"
+            xcrun xcresulttool export attachments --path "$B" --output-path "$D" || true
+            python3 .github/scripts/hang-reports.py "$D" "results/hangs/$(basename "$D")" || true
+          done
 
       - name: Upload test results
         if: failure()

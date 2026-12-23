@@ -31,7 +31,9 @@ enum Theme {
     }
 
     // MARK: Measurements (an 8-point grid)
-    static let corner: CGFloat = 16
+    /// Cards share the corner iOS gives its own grouped lists, so every screen matches.
+    static let corner: CGFloat = if #available(iOS 26.0, *) { 26 } else { 16 }
+    static let buttonCorner: CGFloat = 16
     static let controlCorner: CGFloat = 12
     static let gutter: CGFloat = 20
     static let cardPadding: CGFloat = 20
@@ -74,9 +76,10 @@ enum Theme {
     }
 
     /// UIKit equivalents, for navigation bars, tab bars and segmented controls.
-    static func uiFutura(_ size: CGFloat, _ cut: FuturaCut = .medium, style: UIFont.TextStyle = .body) -> UIFont {
+    static func uiFutura(_ size: CGFloat, _ cut: FuturaCut = .medium, style: UIFont.TextStyle = .body,
+                         upTo maximum: CGFloat = .greatestFiniteMagnitude) -> UIFont {
         let base = UIFont(name: cut.postScriptName, size: size) ?? .systemFont(ofSize: size)
-        return UIFontMetrics(forTextStyle: style).scaledFont(for: base)
+        return UIFontMetrics(forTextStyle: style).scaledFont(for: base, maximumPointSize: maximum)
     }
 
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
@@ -110,8 +113,8 @@ enum ChromeAppearance {
     static func apply() {
         let title = Theme.uiFutura(17, .bold, style: .headline)
         let largeTitle = Theme.uiFutura(32, .bold, style: .largeTitle)
-        UINavigationBar.appearance().titleTextAttributes = [.font: title]
-        UINavigationBar.appearance().largeTitleTextAttributes = [.font: largeTitle]
+        UINavigationBar.appearance().titleTextAttributes = [.font: title, .foregroundColor: UIColor(Theme.text)]
+        UINavigationBar.appearance().largeTitleTextAttributes = [.font: largeTitle, .foregroundColor: UIColor(Theme.text)]
 
         let barButton = Theme.uiFutura(16, .medium, style: .body)
         for state: UIControl.State in [.normal, .highlighted, .disabled] {
@@ -122,8 +125,9 @@ enum ChromeAppearance {
         UITabBarItem.appearance().setTitleTextAttributes([.font: tab], for: .normal)
         UITabBarItem.appearance().setTitleTextAttributes([.font: tab], for: .selected)
 
-        let segment = Theme.uiFutura(14, .medium, style: .subheadline)
+        // The switch keeps its height at every text size, so its letters stop growing where they'd be cut off.
+        let segment = Theme.uiFutura(14, .medium, style: .subheadline, upTo: 19)
         UISegmentedControl.appearance().setTitleTextAttributes([.font: segment], for: .normal)
-        UISegmentedControl.appearance().setTitleTextAttributes([.font: Theme.uiFutura(14, .bold, style: .subheadline)], for: .selected)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: Theme.uiFutura(14, .bold, style: .subheadline, upTo: 19)], for: .selected)
     }
 }

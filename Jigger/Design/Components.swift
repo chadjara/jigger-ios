@@ -284,7 +284,7 @@ struct JButtonStyle: ButtonStyle {
             .frame(maxWidth: expands ? .infinity : nil, minHeight: compact ? Theme.tapTarget : 52)
             .foregroundStyle(prominent ? Theme.onBrass : Theme.text)
             .background(prominent ? Theme.brass : (onCard ? Theme.well : Theme.raised),
-                        in: RoundedRectangle(cornerRadius: compact ? Theme.controlCorner : Theme.corner, style: .continuous))
+                        in: RoundedRectangle(cornerRadius: compact ? Theme.controlCorner : Theme.buttonCorner, style: .continuous))
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Rectangle())
     }
@@ -401,7 +401,7 @@ struct ToastView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, canUndo ? 4 : 14)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.buttonCorner, style: .continuous))
         .shadow(color: .black.opacity(0.3), radius: 16, y: 6)
         .frame(maxWidth: 400)
         .contentShape(Rectangle())
