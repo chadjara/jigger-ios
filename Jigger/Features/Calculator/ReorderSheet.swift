@@ -5,7 +5,8 @@ import JiggerCore
 struct ReorderSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    /// Also show Done along the bottom (regular-width screens; see `sheetActionBar`).
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Done along the bottom instead of the top (regular-width screens; see `sheetActionBar`).
     var actionBar = false
 
     var body: some View {
@@ -14,16 +15,11 @@ struct ReorderSheet: View {
             List {
                 Section {
                     ForEach(Array(store.draft.lines.enumerated()), id: \.element.id) { index, line in
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(String(format: "%02d", index + 1))
-                                .font(Theme.futura(13, .bold, relativeTo: .footnote))
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.brass)
-                                .frame(width: 24, alignment: .leading)
-                            Text(displayName(line)).font(Theme.body).foregroundStyle(Theme.text).lineLimit(1)
-                            Spacer(minLength: 8)
+                        AdaptiveRow(alignment: .firstTextBaseline) {
+                            Text(displayName(line)).font(Theme.name).foregroundStyle(Theme.text)
+                            RowSpacer()
                             Text(store.lineCostText(totals.line(line.id)))
-                                .font(Theme.subhead)
+                                .font(Theme.label)
                                 .monospacedDigit()
                                 .foregroundStyle(Theme.muted)
                         }
@@ -34,25 +30,25 @@ struct ReorderSheet: View {
                     }
                     .onMove { store.moveLines(fromOffsets: $0, toOffset: $1) }
                 } footer: {
-                    Text("Drag the handles to set the order the drink is built in.")
-                        .font(Theme.footnote)
-                        .foregroundStyle(Theme.muted)
+                    FormNote("Drag the handles to set the order the drink is built in.")
                 }
             }
             .environment(\.editMode, .constant(.active))
             .scrollContentBackground(.hidden)
             .background(Theme.bg.ignoresSafeArea())
-            .sheetActionBar(actionBar, [SheetAction(id: "reorderDoneBar", title: "Done") { dismiss() }])
+            .sheetActionBar(actionBar, [SheetAction(id: "reorderDone", title: "Done") { dismiss() }])
             .navigationTitle("Reorder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Text("Done").font(Theme.emphasis) }
-                        .accessibilityIdentifier("reorderDone")
+                if !actionBar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { dismiss() } label: { Text("Done").font(Theme.button) }
+                            .accessibilityIdentifier("reorderDone")
+                    }
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private func displayName(_ line: Line) -> String {

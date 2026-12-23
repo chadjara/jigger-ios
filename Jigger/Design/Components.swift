@@ -2,154 +2,178 @@ import SwiftUI
 
 // Shared building blocks. Screens compose these; none of them restyle controls on their own.
 
-// MARK: - Rules and panels
+// MARK: - Layout
 
-/// A one-point rule. Rules, not boxes, organise every screen.
+/// Side by side normally; stacked at the accessibility text sizes, where a row would run out of room.
+struct AdaptiveRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var alignment: VerticalAlignment = .center
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content() }
+    }
+}
+
+/// Pushes the two sides of an `AdaptiveRow` apart, and disappears when the row stacks.
+struct RowSpacer: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+    }
+}
+
+/// A one-point rule between rows of a card.
 struct Hairline: View {
-    var color: Color = Theme.line
-    var dashed = false
-
     var body: some View {
-        if dashed {
-            HLine().stroke(color, style: StrokeStyle(lineWidth: Theme.hairline, dash: [3, 3]))
-                .frame(height: Theme.hairline)
-        } else {
-            Rectangle().fill(color).frame(height: Theme.hairline)
-        }
+        Rectangle().fill(Theme.line).frame(height: Theme.hairline).accessibilityHidden(true)
     }
 }
 
-/// A horizontal line through the middle of its frame.
-struct HLine: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { p in
-            p.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        }
-    }
-}
-
-/// Menu-style dot leader that runs along the text baseline between a label and its value.
-struct DotLeader: View {
-    var body: some View {
-        HLine()
-            .stroke(Theme.lineStrong, style: StrokeStyle(lineWidth: 1.4, lineCap: .round, dash: [0.01, 4.5]))
-            .frame(minWidth: 14, maxWidth: .infinity)
-            .frame(height: 2)
-            .alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 1 }
-            .accessibilityHidden(true)
-    }
-}
-
-/// Section heading: tracked capitals, then a rule to the edge, then an optional count.
-struct RuleHeader: View {
+/// A section's title, with its controls on the right.
+struct SectionHeader<Trailing: View>: View {
     let title: String
-    var trailing: String?
+    @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Text(title).capsLabel(Theme.text).fixedSize()
+        AdaptiveRow {
+            Text(title)
+                .font(Theme.section)
+                .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
-            Hairline(color: Theme.lineStrong)
-            if let trailing { Text(trailing).capsLabel(Theme.brass).fixedSize() }
+            RowSpacer()
+            trailing()
         }
+        .frame(maxWidth: .infinity, minHeight: Theme.tapTarget, alignment: .leading)
     }
 }
 
-struct PanelModifier: ViewModifier {
-    var padding: CGFloat
-
-    func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.corner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.line, lineWidth: Theme.hairline))
-    }
+extension SectionHeader where Trailing == EmptyView {
+    init(title: String) { self.init(title: title) { EmptyView() } }
 }
 
 extension View {
-    /// A flat, nearly square surface with a hairline edge.
-    func panel(padding: CGFloat = 16) -> some View {
-        modifier(PanelModifier(padding: padding))
+    /// The one card style: a soft surface, no frame.
+    func card(padding: CGFloat = Theme.cardPadding) -> some View {
+        self
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
     }
 
     /// Binds keyboard focus when a focus state is supplied.
     @ViewBuilder
-    func focusIf(_ focus: FocusState<FieldFocus?>.Binding?, _ value: FieldFocus?) -> some View {
+    func focusIf<Value: Hashable>(_ focus: FocusState<Value?>.Binding?, _ value: Value?) -> some View {
         if let focus, let value { self.focused(focus, equals: value) } else { self }
     }
 }
 
 // MARK: - Inputs
 
-/// A text input set on a rule, like a line on an order pad: small caps label above, entry on the line.
-/// The rule thickens and turns red when the entry is invalid, and is dashed when the field is read-only.
-struct JField: View {
-    var label: String?
+/// The app's number field. The entry is exactly as wide as its number, so the currency sign or unit always
+/// sits right beside it. In a card it's a rounded well; in a form (`plain`) it sits on the row like Apple's own.
+struct NumberField<Focus: Hashable>: View {
     @Binding var text: String
-    var placeholder = ""
+    var placeholder = "0"
     var prefix: String?
     var suffix: String?
     var keyboard: UIKeyboardType = .decimalPad
     var invalid = false
-    var disabled = false
-    var identifier: String?
-    var focus: FocusState<FieldFocus?>.Binding?
-    var focusValue: FieldFocus?
-    /// VoiceOver label when the field has no visible label.
-    var spokenLabel: String?
-    /// Smaller type for secondary fields such as a line's waste %.
-    var compact = false
+    var plain = false
+    /// Fills the width it's given instead of hugging the number.
+    var expands = false
+    var identifier: String
+    /// What VoiceOver calls the field.
+    var spokenLabel: String
+    var focus: FocusState<Focus?>.Binding?
+    var focusValue: Focus?
+
+    @FocusState private var active: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if let label { Text(label).capsLabel() }
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if let prefix { Text(prefix).font(entryFont).foregroundStyle(Theme.faint) }
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            if let prefix { Text(prefix).foregroundStyle(Theme.muted) }
+            entry
+            if let suffix { Text(suffix).foregroundStyle(Theme.muted) }
+        }
+        .font(Theme.body)
+        .padding(.horizontal, plain ? 0 : 12)
+        .padding(.trailing, plain && suffix == nil ? -3 : 0)   // the entry's own inset, so the number meets the margin
+        .frame(minWidth: plain ? 96 : 80, maxWidth: expands ? .infinity : nil, minHeight: plain ? 32 : Theme.tapTarget,
+               alignment: plain ? .trailing : .center)
+        .background { if !plain { well } }
+        .contentShape(Rectangle())
+        .onTapGesture { active = true }
+    }
+
+    /// The hidden text gives the field its width.
+    private var entry: some View {
+        Text(text.isEmpty ? placeholder : text)
+            .lineLimit(1)
+            .padding(.horizontal, 3)
+            .frame(minWidth: 24)
+            .hidden()
+            .overlay {
                 TextField(placeholder, text: $text)
-                    .font(entryFont)
+                    .multilineTextAlignment(.center)
                     .keyboardType(keyboard)
                     .submitLabel(.done)
-                    .autocorrectionDisabled(keyboard != .default)
-                    .textInputAutocapitalization(keyboard == .default ? .words : .never)
-                    .disabled(disabled)
-                    .foregroundStyle(disabled ? Theme.muted : Theme.text)
-                    .accessibilityLabel(spokenLabel ?? label ?? placeholder)
-                    .accessibilityIdentifier(identifier ?? "")
+                    .autocorrectionDisabled()
+                    .foregroundStyle(Theme.text)
+                    .focused($active)
                     .focusIf(focus, focusValue)
-                if let suffix { Text(suffix).font(entryFont).foregroundStyle(Theme.faint) }
+                    .accessibilityLabel(spokenLabel)
+                    .accessibilityIdentifier(identifier)
             }
-            .frame(minHeight: compact ? 30 : 36)
-            if disabled {
-                Hairline(color: Theme.lineStrong, dashed: true)
-            } else {
-                Rectangle().fill(invalid ? Theme.danger : Theme.lineStrong).frame(height: invalid ? 2 : Theme.hairline)
-            }
-        }
     }
 
-    private var entryFont: Font { compact ? Theme.inputSmall : Theme.input }
+    private var well: some View {
+        RoundedRectangle(cornerRadius: Theme.controlCorner, style: .continuous)
+            .fill(Theme.well)
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.controlCorner, style: .continuous)
+                    .strokeBorder(invalid ? Theme.danger : (active ? Theme.text.opacity(0.5) : .clear), lineWidth: 1.5)
+            }
+    }
 }
 
-/// The underlined label a menu picker shows, matching `JField`.
-struct MenuFieldLabel: View {
-    let text: String
-    var invalid = false
+/// A choice in a form: a menu normally. At the accessibility text sizes a menu cuts its value short, so the
+/// choices open on their own page, where they can wrap.
+private struct FormPickerStyle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(text).font(Theme.body).lineLimit(1).foregroundStyle(Theme.text)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.brass)
-            }
-            .frame(minHeight: 36)
-            Rectangle().fill(invalid ? Theme.danger : Theme.lineStrong).frame(height: invalid ? 2 : Theme.hairline)
+    func body(content: Content) -> some View {
+        if typeSize.isAccessibilitySize {
+            content.pickerStyle(.navigationLink)
+        } else {
+            content.pickerStyle(.menu).tint(Theme.muted)
         }
-        .contentShape(Rectangle())
     }
+}
+
+extension View {
+    func formPickerStyle() -> some View { modifier(FormPickerStyle()) }
+}
+
+/// A form section's title, in the app's warm grey rather than the system's cool one.
+struct FormHeader: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View { Text(title).foregroundStyle(Theme.muted) }
+}
+
+/// The explanation under a form section.
+struct FormNote: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Text(text).font(Theme.detail).foregroundStyle(Theme.muted) }
 }
 
 // MARK: - Messages and keyboard
@@ -169,7 +193,7 @@ struct FieldMessage: View {
             } icon: {
                 Image(systemName: kind == .error ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
             }
-            .font(Theme.footnote)
+            .font(Theme.detail)
             .foregroundStyle(kind == .error ? Theme.danger : Theme.warn)
             .accessibilityLabel((kind == .error ? "Error: " : "Check: ") + text)
             .accessibilityIdentifier(identifier ?? "")
@@ -191,7 +215,7 @@ extension View {
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button { hideKeyboard() } label: { Text("Done").font(Theme.emphasis) }
+                    Button { hideKeyboard() } label: { Text("Done").fontWeight(.semibold) }
                         .accessibilityIdentifier("keyboardDone")
                 }
             }
@@ -203,7 +227,19 @@ extension View {
     }
 }
 
-// MARK: - Sheet actions
+// MARK: - Sheets
+
+extension View {
+    /// Gives a sheet a full page on iPad, whose standard sheet is too short for a long form.
+    @ViewBuilder
+    func pageSheet(_ on: Bool = true) -> some View {
+        if #available(iOS 18.0, *), on, UIDevice.current.userInterfaceIdiom == .pad {
+            presentationSizing(.page)
+        } else {
+            self
+        }
+    }
+}
 
 /// One action in a sheet's bottom bar.
 struct SheetAction: Identifiable {
@@ -215,133 +251,153 @@ struct SheetAction: Identifiable {
 }
 
 extension View {
-    /// On regular-width screens (iPad, iPhone Duo) a sheet also gets its main actions as full-width buttons
-    /// along the bottom. There, iOS can present the sheet without drawing its navigation-bar buttons, and a
-    /// sheet must never be left without a visible way to finish. iPhone keeps the navigation-bar buttons.
+    /// On regular-width screens (iPad, iPhone Duo) a sheet has its main actions as full-width buttons along
+    /// the bottom. There, iOS can present the sheet without drawing its navigation-bar buttons, and a sheet
+    /// must never be left without a visible way to finish. iPhone uses the navigation-bar buttons instead.
     @ViewBuilder
     func sheetActionBar(_ show: Bool, _ actions: [SheetAction]) -> some View {
-        if show {
-            safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 12) {
-                    ForEach(actions) { a in
-                        Button(action: a.action) { Text(a.title).frame(maxWidth: .infinity) }
-                            .buttonStyle(JButtonStyle(prominent: a.prominent))
-                            .disabled(!a.enabled)
-                            .accessibilityIdentifier(a.id)
-                    }
+        if show { modifier(SheetActionBar(actions: actions)) } else { self }
+    }
+}
+
+private struct SheetActionBar: ViewModifier {
+    let actions: [SheetAction]
+    /// iPhone Duo keeps a rail for its status area on the right, and a form's cards run right up to it.
+    @State private var besideRail = false
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 12) {
+                ForEach(actions) { a in
+                    Button(action: a.action) { Text(a.title) }
+                        .buttonStyle(JButtonStyle(prominent: a.prominent, expands: true))
+                        .disabled(!a.enabled)
+                        .accessibilityIdentifier(a.id)
                 }
-                .padding(.horizontal, Theme.gutter)
-                .padding(.vertical, 12)
-                .background(Theme.surface)
-                .overlay(alignment: .top) { Hairline(color: Theme.lineStrong) }
             }
-        } else {
-            self
+            .padding(.leading, Theme.gutter)
+            .padding(.trailing, besideRail ? 0 : Theme.gutter)
+            .padding(.vertical, 12)
+            .background(Theme.bg)
+            .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.trailing > 40 } action: { besideRail = $0 }
         }
     }
 }
 
 // MARK: - Buttons
 
-/// Square measure button for pours and servings. Selected reads as a filled brass jigger mark.
+/// A quick choice of pour or batch size. The selected one is filled in.
 struct Chip: View {
     let title: String
     var selected = false
-    var identifier: String?
+    /// Shares the row's width equally with its neighbours.
+    var expands = false
+    var identifier: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Theme.futura(13, selected ? .bold : .medium, relativeTo: .footnote))
-                .monospacedDigit()
-                .padding(.horizontal, 9)
-                .frame(minWidth: 40, minHeight: 32)
-                .foregroundStyle(selected ? Theme.onBrass : Theme.text)
-                .background(selected ? Theme.brass : Color.clear, in: RoundedRectangle(cornerRadius: 2))
-                .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(selected ? Theme.brass : Theme.lineStrong, lineWidth: Theme.hairline))
+                .font(Theme.futura(16, selected ? .bold : .medium, relativeTo: .subheadline))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 12)
+                .frame(minWidth: 48, maxWidth: expands ? .infinity : nil, minHeight: Theme.tapTarget)
+                .foregroundStyle(selected ? Theme.surface : Theme.text)
+                .background(selected ? Theme.text : Theme.well,
+                            in: RoundedRectangle(cornerRadius: Theme.controlCorner, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressedStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(identifier ?? "chip.\(title)")
+        .accessibilityIdentifier(identifier)
     }
 }
 
-/// Buttons are set in tracked Futura capitals: solid brass for the main action, a brass outline otherwise.
+/// Dims slightly while pressed.
+struct PressedStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// Solid brass for a screen's one main action; a quiet fill for everything else.
 struct JButtonStyle: ButtonStyle {
     var prominent = false
     var compact = false
+    var expands = false
+    /// Sits on a card rather than the background.
+    var onCard = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(Theme.futura(compact ? 12 : 13, .bold, relativeTo: .subheadline))
-            .tracking(1.3)
-            .textCase(.uppercase)
-            .padding(.horizontal, compact ? 12 : 18)
-            .frame(minHeight: compact ? 34 : 46)
-            .foregroundStyle(prominent ? Theme.onBrass : Theme.brass)
-            .background(fill(pressed: configuration.isPressed), in: RoundedRectangle(cornerRadius: Theme.corner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner)
-                .strokeBorder(prominent ? Color.clear : Theme.brass, lineWidth: Theme.hairline))
-            .opacity(isEnabled ? 1 : 0.4)
+            .font(compact ? Theme.buttonSmall : Theme.button)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, compact ? 16 : 20)
+            .padding(.vertical, 8)
+            .frame(maxWidth: expands ? .infinity : nil, minHeight: compact ? Theme.tapTarget : 52)
+            .foregroundStyle(prominent ? Theme.onBrass : Theme.text)
+            .background(prominent ? Theme.brass : (onCard ? Theme.well : Theme.raised),
+                        in: RoundedRectangle(cornerRadius: compact ? Theme.controlCorner : Theme.buttonCorner, style: .continuous))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
             .contentShape(Rectangle())
-    }
-
-    private func fill(pressed: Bool) -> Color {
-        if prominent { return pressed ? Theme.brassStrong : Theme.brass }
-        return pressed ? Theme.brass.opacity(0.12) : Color.clear
-    }
-}
-
-extension ButtonStyle where Self == JButtonStyle {
-    static var jPrimary: JButtonStyle { JButtonStyle(prominent: true) }
-    static var jSecondary: JButtonStyle { JButtonStyle() }
-    static func jSmall(prominent: Bool = false) -> JButtonStyle { JButtonStyle(prominent: prominent, compact: true) }
-}
-
-/// Icon-only button with a full 44-point target.
-struct IconButton: View {
-    let systemImage: String
-    let label: String
-    var danger = false
-    var identifier: String?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 14, weight: .medium))
-                .frame(width: 40, height: 40)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(danger ? Theme.danger : Theme.faint)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier ?? "")
     }
 }
 
 // MARK: - Figures
 
-/// "Label ........ value", the way a menu prints a price.
+/// A price that rolls to its new value (unless Reduce Motion is on).
+struct PriceText: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let value: String
+    var font: Font
+    var color: Color = Theme.text
+    var identifier: String
+
+    var body: some View {
+        Text(value)
+            .font(font)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .contentTransition(reduceMotion ? .identity : .numericText())
+            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: value)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Pulls a big figure left by the blank space built into its first character, so the ink lines up with the
+/// label above it.
+private struct FlushFigure: ViewModifier {
+    @ScaledMetric private var inset: CGFloat
+
+    init(size: CGFloat, relativeTo style: Font.TextStyle) {
+        _inset = ScaledMetric(wrappedValue: size * 0.07, relativeTo: style)
+    }
+
+    func body(content: Content) -> some View { content.padding(.leading, -inset) }
+}
+
+extension View {
+    /// `size` is the figure's own type size.
+    func flushFigure(_ size: CGFloat, relativeTo style: Font.TextStyle = .largeTitle) -> some View {
+        modifier(FlushFigure(size: size, relativeTo: style))
+    }
+}
+
+/// A label and its value on one line.
 struct KeyValueRow: View {
     let label: String
     let value: String
     var tone: DisplayTone = .plain
-    var identifier: String?
+    var identifier: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(label).font(Theme.subhead).foregroundStyle(Theme.muted).lineLimit(2)
-            DotLeader()
-            Text(value)
-                .font(Theme.futura(15, .bold, relativeTo: .subheadline))
-                .monospacedDigit()
-                .foregroundStyle(tone.color)
-                .fixedSize()
-                .accessibilityIdentifier(identifier ?? "")
+        AdaptiveRow(alignment: .firstTextBaseline) {
+            Text(label).font(Theme.label).foregroundStyle(Theme.muted)
+            RowSpacer()
+            PriceText(value: value, font: Theme.figure(20, relativeTo: .title3), color: tone.color, identifier: identifier)
         }
     }
 }
@@ -358,28 +414,40 @@ enum DisplayTone {
     }
 }
 
-/// Empty lists get a short, left-aligned note, not a centred billboard.
+/// What an empty list says instead: what belongs here, why it's useful, and how to start.
 struct EmptyStateView: View {
-    let title: String?
+    let systemImage: String
+    let title: String
     let message: String
     var actionTitle: String?
     var action: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let title { Text(title).font(Theme.heading(20, relativeTo: .title3)).foregroundStyle(Theme.text) }
-            Text(message).font(Theme.callout).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(.largeTitle))
+                .foregroundStyle(Theme.faint)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
+            Text(title).font(Theme.section).foregroundStyle(Theme.text)
+            Text(message).font(Theme.label).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             if let actionTitle, let action {
-                Button(actionTitle, action: action).buttonStyle(.jPrimary).padding(.top, 6)
+                Button(actionTitle, action: action).buttonStyle(.jPrimary).padding(.top, 12)
             }
         }
-        .padding(.vertical, 24)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 360)
+        .padding(.vertical, 48)
+        .frame(maxWidth: .infinity)
     }
 }
 
-/// A small notice that slides up above the bottom bar: a charcoal slip with a hairline brass edge,
-/// sized to its words. Tap or swipe it down to dismiss; Undo when the action can be reversed.
+extension ButtonStyle where Self == JButtonStyle {
+    static var jPrimary: JButtonStyle { JButtonStyle(prominent: true) }
+}
+
+/// A small notice that slides up above the bottom bar, sized to its words. Tap or swipe it down to dismiss;
+/// Undo when the action can be reversed.
 struct ToastView: View {
     let message: String
     let canUndo: Bool
@@ -387,22 +455,17 @@ struct ToastView: View {
     let dismiss: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 16) {
             Text(message)
-                .font(Theme.footnote)
+                .font(Theme.label)
                 .foregroundStyle(Theme.text)
-                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             if canUndo {
-                Rectangle().fill(Theme.lineStrong).frame(width: Theme.hairline, height: 16)
-                    .accessibilityHidden(true)
                 Button(action: undo) {
                     Text("Undo")
-                        .font(Theme.futura(12, .bold, relativeTo: .footnote))
-                        .tracking(1.2)
-                        .textCase(.uppercase)
+                        .font(Theme.buttonSmall)
                         .foregroundStyle(Theme.brass)
-                        .padding(.vertical, 4)
+                        .frame(minHeight: Theme.tapTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -410,12 +473,11 @@ struct ToastView: View {
                 .accessibilityIdentifier("toastUndo")
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.corner))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.brass.opacity(0.35), lineWidth: Theme.hairline))
-        .shadow(color: .black.opacity(0.22), radius: 12, y: 4)
-        .frame(maxWidth: 360)
+        .padding(.horizontal, 18)
+        .padding(.vertical, canUndo ? 4 : 14)
+        .background(Theme.raised, in: RoundedRectangle(cornerRadius: Theme.buttonCorner, style: .continuous))
+        .shadow(color: .black.opacity(0.3), radius: 16, y: 6)
+        .frame(maxWidth: 400)
         .contentShape(Rectangle())
         .onTapGesture(perform: dismiss)
         .gesture(DragGesture(minimumDistance: 8).onEnded { if $0.translation.height > 10 { dismiss() } })

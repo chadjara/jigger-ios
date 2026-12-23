@@ -41,13 +41,21 @@ on:
         description: "Only create the App Store version (MARKETING_VERSION) and attach its build; changes no text"
         type: boolean
         default: false
-      duo_type:
-        description: "App Store Connect display type for iPhone Duo screenshots (shown by list_only)"
-        default: ""
-        required: false
+      review:
+        description: "Capture every screen in dark, light and largest text for a design review (never uploaded or committed)"
+        type: boolean
+        default: false
       ipad_from_run:
         description: "Use iPad screenshots from this earlier Screenshots run ID instead of capturing"
         default: ""
+        required: false
+      runtime:
+        description: "iOS simulator version for iPhone and iPad (blank: newest the SDK supports)"
+        default: "27.2"
+        required: false
+      xcode:
+        description: "Xcode version to build and capture with"
+        default: "27.1"
         required: false
 
 permissions:
@@ -55,7 +63,8 @@ permissions:
   actions: read   # to fetch screenshots from an earlier run
 
 env:
-  XCODE_VERSION: "27.1"   # iOS 27.1 SDK: runs full screen on iPhone Duo
+  XCODE_VERSION: ${{ inputs.xcode || '27.1' }}   # iOS 27.1 SDK or later: runs full screen on iPhone Duo
+  SIM_RUNTIME: ${{ inputs.runtime }}   # read by pick-simulator.sh
   XCODEGEN_VERSION: "2.47.0"
 
 jobs:
@@ -111,7 +120,7 @@ jobs:
           echo "IPHONE_UDID=$(.github/scripts/pick-simulator.sh "iPhone 18 Pro Max")" >> "$GITHUB_ENV"
           echo "IPAD_UDID=$(.github/scripts/pick-simulator.sh "iPad Pro 13-inch")" >> "$GITHUB_ENV"
           case " ${{ inputs.devices }} " in
-            *" Duo "*) echo "DUO_UDID=$(.github/scripts/pick-simulator.sh "iPhone Duo")" >> "$GITHUB_ENV" ;;
+            *" Duo "*) echo "DUO_UDID=$(SIM_RUNTIME= .github/scripts/pick-simulator.sh "iPhone Duo")" >> "$GITHUB_ENV" ;;
           esac
 
       - name: Build for testing
@@ -128,9 +137,15 @@ jobs:
 
       - name: Capture screenshots
         # One simulator at a time (boot, capture, shut down), so they never compete for the machine.
+        timeout-minutes: ${{ inputs.review && 45 || 55 }}   # leaves the job time to save what was captured
         env:
           DEVICES: ${{ inputs.devices || 'iPhone iPad Duo' }}
+          TEST_RUNNER_JIGGER_REVIEW: ${{ inputs.review && '1' || '' }}
+          TEST_LIMIT_MINUTES: ${{ inputs.review && '28' || '40' }}
+          TEST_VERBOSE: ${{ inputs.review && '1' || '' }}
+          GUARD_DIR: screenshots/hangs
         run: |
+          grep -o 'preferredScreenCaptureFormat = "[a-zA-Z]*"' Jigger.xcodeproj/xcshareddata/xcschemes/Jigger.xcscheme || true
           status=0
           for DEVICE in $DEVICES; do
             case "$DEVICE" in
@@ -139,20 +154,17 @@ jobs:
               Duo) UDID="$DUO_UDID" ;;
               *) echo "::error::Unknown device $DEVICE"; status=1; continue ;;
             esac
-            xcrun simctl boot "$UDID" || true
-            xcrun simctl bootstatus "$UDID" -b
+            .github/scripts/boot-simulator.sh "$UDID"
             xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
               --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 || true
             if ! TEST_RUNNER_JIGGER_SCREENSHOTS=1 TEST_RUNNER_JIGGER_SCREENSHOT_DEVICE="$([ "$DEVICE" = Duo ] && echo Duo)" \
-              xcodebuild test-without-building \
+              .github/scripts/run-tests.sh "results/$DEVICE.xcresult" \
               -project Jigger.xcodeproj -scheme Jigger \
               -destination "id=$UDID" \
               -destination-timeout 180 \
               -derivedDataPath DerivedData \
-              -resultBundlePath "results/$DEVICE.xcresult" \
               -only-testing:JiggerUITests/ScreenshotTests \
-              -parallel-testing-enabled NO \
-              -quiet; then
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600; then
               status=1
             fi
             # Failure reasons go to the run summary (xcodebuild -quiet hides them from the log).
@@ -160,6 +172,7 @@ jobs:
             # Whatever was captured is kept, even if a later step of the test failed.
             if [ -d "results/$DEVICE.xcresult" ]; then
               xcrun xcresulttool export attachments --path "results/$DEVICE.xcresult" --output-path "attachments/$DEVICE" || true
+              python3 .github/scripts/hang-reports.py "attachments/$DEVICE" screenshots/hangs || true
               python3 .github/scripts/export-screenshots.py "attachments/$DEVICE" screenshots | tee -a "$GITHUB_STEP_SUMMARY" || true
             fi
             xcrun simctl shutdown "$UDID" || true
@@ -167,7 +180,7 @@ jobs:
           exit $status
 
       - name: Commit screenshots to this branch
-        if: always() && inputs.commit && github.ref_name != 'main'
+        if: always() && inputs.commit && !inputs.review && github.ref_name != 'main'
         run: |
           if ! ls screenshots/*.png >/dev/null 2>&1; then echo "No screenshots to commit"; exit 0; fi
           for DEVICE in ${{ inputs.devices }}; do
@@ -199,7 +212,7 @@ jobs:
   upload:
     name: Upload to App Store Connect
     needs: screenshots
-    if: always() && (inputs.upload || inputs.check || inputs.fill || inputs.version) && !inputs.inspect
+    if: always() && (inputs.upload || inputs.check || inputs.fill || inputs.version) && !inputs.inspect && !inputs.review
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -235,7 +248,6 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          DUO_DISPLAY_TYPE: ${{ inputs.duo_type }}
         run: |
           export MARKETING_VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"\([^"]*\)".*/\1/p' project.yml)"
           if [ "${{ inputs.version }}" = "true" ]; then

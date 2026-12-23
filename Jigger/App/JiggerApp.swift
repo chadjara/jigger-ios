@@ -24,6 +24,10 @@ struct JiggerApp: App {
             store.importBackup(Data(seed.utf8))
             store.toast = nil
         }
+        // UI tests only: open in light or dark (used for the design review captures).
+        if args.contains("-uitesting"), let theme = ProcessInfo.processInfo.environment["JIGGER_THEME"].flatMap(AppTheme.init) {
+            store.setTheme(theme)
+        }
         _store = State(initialValue: store)
     }
 

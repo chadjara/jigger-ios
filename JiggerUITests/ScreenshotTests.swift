@@ -12,13 +12,14 @@ final class ScreenshotTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testAppStoreScreenshots() {
+    func testAppStoreScreenshots() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["JIGGER_REVIEW"] == "1", "Capturing the design review instead")
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
-        let device = ProcessInfo.processInfo.environment["JIGGER_SCREENSHOT_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }
-            ?? (isPad ? "iPad" : "iPhone")
         app = XCUIApplication()
         app.launchArguments = ["-uitesting", "-reset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["JIGGER_SEED"] = DemoData.backup
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"   // see JiggerUITests.launch
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
         app.launch()
         XCTAssertTrue(element("recipeName").waitForExistence(timeout: 20))
         // iPad stays portrait: landscape App Store screenshots show up sideways in share cards.
@@ -37,18 +38,116 @@ final class ScreenshotTests: XCTestCase {
             snap("\(device)-04-ingredients")
         } else {
             snap("\(device)-01-calculator")
-            element("showSummary").tap()
-            snap("\(device)-02-summary")
-            // The batch section sits further down the tab: scroll it into view before choosing 25.
-            // isHittable already says yes while the chips sit under the cost bar, so always scroll.
-            dragUp()
-            dragUp()
+            // isHittable already says yes while something sits under the bottom bar, so scroll by position.
+            scrollUntilVisible("grossMargin")
+            snap("\(device)-02-pricing")
+            scrollUntilVisible("servings.25")
             element("servings.25").tap()
+            scrollUntilVisible("batch2")
             snap("\(device)-03-batch")
             openTab("Recipes")
             snap("\(device)-04-recipes")
             openTab("Ingredients")
             snap("\(device)-05-ingredients")
+        }
+    }
+
+    /// Every screen in dark, light and at the largest text size, for checking the design by eye.
+    /// Runs only with "review" ticked in the Screenshots workflow; these never go to the App Store.
+    /// One test per look, so a problem in one doesn't cost the others.
+    func testDesignReviewDark() throws { try review("dark", theme: "dark", textSize: "UICTContentSizeCategoryL") }
+    func testDesignReviewLight() throws { try review("light", theme: "light", textSize: "UICTContentSizeCategoryL") }
+    func testDesignReviewLargestText() throws {
+        try review("large", theme: "dark", textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+    }
+
+    private func review(_ look: String, theme: String, textSize: String) throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["JIGGER_REVIEW"] == "1", "Design review captures only")
+        captureEveryScreen(look: look, theme: theme, textSize: textSize)
+    }
+
+    private func captureEveryScreen(look: String, theme: String, textSize: String) {
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        let name = "\(device)-\(look)"
+        launch(theme: theme, textSize: textSize, seed: nil)
+        snap("\(name)-01-first-launch")
+        launch(theme: theme, textSize: textSize, seed: DemoData.backup)
+        element("saveRecipe").tap()
+        waitForToastToClear()
+        snap("\(name)-02-mix")
+        if isPad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            snap("\(name)-03-mix-landscape")
+            XCUIDevice.shared.orientation = .portrait
+            sleep(2)
+        }
+        if !isPad || look == "large" {
+            for page in 1...(look == "large" ? 7 : 3) {
+                dragUp(from: 0.8, to: 0.2)
+                snap("\(name)-03-mix-page\(page)")
+            }
+        }
+        launch(theme: theme, textSize: textSize, seed: DemoData.backup)
+        if element("additionalCosts").isHittable == false { scrollUntilVisible("additionalCosts") }
+        element("additionalCosts").tap()
+        dragUp(from: 0.7, to: 0.3)
+        snap("\(name)-04-extras")
+        launch(theme: theme, textSize: textSize, seed: DemoData.backup)
+        scrollUntilVisible("row0.name")
+        element("row0.name").tap()
+        snap("\(name)-05-editor")
+        dragUp(from: 0.7, to: 0.3)
+        snap("\(name)-06-editor-scrolled")
+        element("editor.done").tap()
+        sleep(1)
+        scrollUntilVisible("addFromLibrary")
+        element("addFromLibrary").tap()
+        snap("\(name)-07-picker")
+        launch(theme: theme, textSize: textSize, seed: DemoData.backup)
+        open("Recipes", sidebarID: "sidebar.recipes")
+        snap("\(name)-08-recipes")
+        open("Ingredients", sidebarID: "sidebar.ingredients")
+        snap("\(name)-09-ingredients")
+        element("lib.Campari").tap()
+        snap("\(name)-10-ingredient-editor")
+        launch(theme: theme, textSize: textSize, seed: DemoData.backup)
+        open("Settings", sidebarID: "sidebar.settings")
+        snap("\(name)-11-settings")
+        launch(theme: theme, textSize: textSize, seed: nil)
+        open("Recipes", sidebarID: "sidebar.recipes")
+        snap("\(name)-12-recipes-empty")
+    }
+
+    private var device: String {
+        ProcessInfo.processInfo.environment["JIGGER_SCREENSHOT_DEVICE"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? (UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
+    }
+
+    private func launch(theme: String, textSize: String, seed: String?) {
+        app = XCUIApplication()
+        app.launchArguments = ["-uitesting", "-reset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", textSize]
+        app.launchEnvironment["JIGGER_THEME"] = theme
+        if let seed { app.launchEnvironment["JIGGER_SEED"] = seed }
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"   // see JiggerUITests.launch
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
+        app.launch()
+        _ = element("recipeName")
+    }
+
+    private func open(_ tab: String, sidebarID: String) {
+        if UIDevice.current.userInterfaceIdiom == .pad { openSidebarItem(sidebarID) } else { openTab(tab) }
+    }
+
+    /// Scrolls until the element sits in the middle of the screen, clear of the bars at either end.
+    private func scrollUntilVisible(_ id: String) {
+        let e = element(id)
+        let window = app.windows.firstMatch.frame
+        var tries = 0
+        while e.exists && e.frame.maxY > window.height * 0.78 && tries < 12 {
+            dragUp()
+            tries += 1
         }
     }
 
@@ -59,9 +158,10 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Scrolls the screen's content up by about a third of the window, slowly so it stops where it lands.
-    private func dragUp() {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
+    private func dragUp(from: CGFloat = 0.62, to: CGFloat = 0.30) {
+        // Along the left margin, so the drag never starts on a stepper, chip or button.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: UIDevice.current.userInterfaceIdiom == .pad ? 0.5 : 0.02, dy: from))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: UIDevice.current.userInterfaceIdiom == .pad ? 0.5 : 0.02, dy: to))
         start.press(forDuration: 0.1, thenDragTo: end)
         sleep(1)
     }
@@ -87,11 +187,11 @@ final class ScreenshotTests: XCTestCase {
         item.tap()
     }
 
-    /// Dismisses the "Saved" message (tapping it closes it) and waits for it to go, without failing
-    /// the capture if it lingers on a slow simulator.
+    /// Waits for the "Saved" message to go, without failing the capture if it lingers on a slow simulator.
+    /// It isn't tapped: if it left at that moment, the tap would land on whatever is underneath.
     private func waitForToastToClear() {
         let toast = app.descendants(matching: .any)["toast"].firstMatch
-        if toast.waitForExistence(timeout: 2), toast.isHittable { toast.tap() }
+        _ = toast.waitForExistence(timeout: 2)
         _ = toast.waitForNonExistence(timeout: 15)
     }
 

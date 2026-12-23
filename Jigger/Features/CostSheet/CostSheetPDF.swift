@@ -96,6 +96,7 @@ struct PDFExportMenu: View {
         } label: {
             Image(systemName: "square.and.arrow.up")
         }
+        .tint(Theme.text)
         .disabled(disabled)
         .accessibilityLabel("Print or share PDF")
         .accessibilityIdentifier(identifier)

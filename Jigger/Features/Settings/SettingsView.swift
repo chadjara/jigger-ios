@@ -14,80 +14,81 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                Picker("Currency", selection: Binding(get: { store.settings.currency }, set: { store.setCurrency($0) })) {
-                    ForEach(Catalog.currencies) { c in Text("\(c.name) (\(c.code))").tag(c.code) }
-                }
-                .accessibilityIdentifier("setCurrency")
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text("Target beverage cost")
-                        Spacer()
-                        JField(label: nil, text: targetBinding, placeholder: "20", suffix: "%", invalid: targetInvalid,
-                               identifier: "setTarget", spokenLabel: "Default target beverage cost")
-                            .frame(width: 110)
+            Group {
+                Section {
+                    Picker("Currency", selection: Binding(get: { store.settings.currency }, set: { store.setCurrency($0) })) {
+                        ForEach(Catalog.currencies) { c in Text("\(c.name) (\(c.code))").tag(c.code) }
                     }
-                    if targetInvalid {
-                        FieldMessage(text: checkTargetPct(targetText).error ?? "Enter a target between 1 and 99%",
-                                     identifier: "setTargetError")
-                    } else {
-                        FieldMessage(text: checkTargetPct(targetText).note, kind: .warning, identifier: "setTargetNote")
+                    .formPickerStyle()
+                    .accessibilityIdentifier("setCurrency")
+                    VStack(alignment: .leading, spacing: 6) {
+                        LabeledContent("Target beverage cost") {
+                            NumberField<FieldFocus>(text: targetBinding, placeholder: "20", suffix: "%", invalid: targetInvalid, plain: true,
+                                                    identifier: "setTarget", spokenLabel: "Default target beverage cost")
+                        }
+                        if targetInvalid {
+                            FieldMessage(text: checkTargetPct(targetText).error ?? "Enter a target between 1 and 99%",
+                                         identifier: "setTargetError")
+                        } else {
+                            FieldMessage(text: checkTargetPct(targetText).note, kind: .warning, identifier: "setTargetNote")
+                        }
                     }
+                    Picker("Pour unit", selection: Binding(get: { store.settings.displayUnit }, set: { store.setDisplayUnit($0) })) {
+                        Text("Fluid ounces (oz)").tag("floz")
+                        Text("Milliliters (mL)").tag("ml")
+                    }
+                    .formPickerStyle()
+                    Picker("Appearance", selection: Binding(get: { store.settings.theme }, set: { store.setTheme($0) })) {
+                        Text("Dark").tag(AppTheme.dark)
+                        Text("Light").tag(AppTheme.light)
+                        Text("Match my device").tag(AppTheme.system)
+                    }
+                    .formPickerStyle()
+                    .accessibilityIdentifier("setTheme")
+                } header: {
+                    FormHeader("Defaults")
+                } footer: {
+                    FormNote("Used for new recipes and how prices are shown.")
                 }
-                Picker("Pour unit", selection: Binding(get: { store.settings.displayUnit }, set: { store.setDisplayUnit($0) })) {
-                    Text("Fluid ounces (oz)").tag("floz")
-                    Text("Milliliters (mL)").tag("ml")
+
+                Section {
+                    Button { export() } label: { Label("Export backup (.json)", systemImage: "square.and.arrow.up") }
+                        .foregroundStyle(Theme.text)
+                        .accessibilityIdentifier("exportData")
+                    Button { showImporter = true } label: { Label("Import backup", systemImage: "square.and.arrow.down") }
+                        .foregroundStyle(Theme.text)
+                        .accessibilityIdentifier("importData")
+                } header: {
+                    FormHeader("Back up your data")
+                } footer: {
+                    FormNote("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.")
                 }
-                Picker("Appearance", selection: Binding(get: { store.settings.theme }, set: { store.setTheme($0) })) {
-                    Text("Dark").tag(AppTheme.dark)
-                    Text("Light").tag(AppTheme.light)
-                    Text("Match my device").tag(AppTheme.system)
+
+                Section {
+                    Button(role: .destructive) { confirmReset = true } label: { Label("Delete all data", systemImage: "trash") }
+                        .foregroundStyle(Theme.danger)
+                        .tint(Theme.danger)
+                        .accessibilityIdentifier("resetData")
+                } header: {
+                    FormHeader("Start over")
+                } footer: {
+                    FormNote("Deletes every saved recipe and ingredient from this device. Settings are kept.")
                 }
-                .accessibilityIdentifier("setTheme")
-            } header: {
-                Text("Defaults").capsLabel()
-            } footer: {
-                Text("Used for new recipes and how prices are shown.").font(Theme.footnote)
-            }
 
-            Section {
-                Text("Costs are always calculated from exactly what you typed, using exact unit factors. When you switch between oz and mL, pours are shown using the bar convention of 1 oz ≈ 30 mL (1.5 oz shows as 45 mL), and switching never changes what you entered. Fluid ounces measure volume; “oz wt” measures weight.")
-                    .font(Theme.subhead)
-                    .foregroundStyle(Theme.muted)
-            } header: {
-                Text("How conversions work").capsLabel()
+                Section {
+                    NavigationLink("How conversions work") { ConversionsView() }
+                        .accessibilityIdentifier("conversions")
+                    LabeledContent("Version", value: appVersion)
+                } header: {
+                    FormHeader("About")
+                } footer: {
+                    FormNote("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
+                }
             }
-
-            Section {
-                Button("Export backup (.json)") { export() }
-                    .accessibilityIdentifier("exportData")
-                Button("Import backup") { showImporter = true }
-                    .accessibilityIdentifier("importData")
-            } header: {
-                Text("Back up your data").capsLabel()
-            } footer: {
-                Text("Recipes and ingredients are stored on this device only. Export a backup to keep them safe or move them to another device or the Jigger website. Importing adds to what’s already here.").font(Theme.footnote)
-            }
-
-            Section {
-                Button("Delete all data", role: .destructive) { confirmReset = true }
-                    .accessibilityIdentifier("resetData")
-            } header: {
-                Text("Start over").capsLabel()
-            } footer: {
-                Text("Deletes every saved recipe and ingredient from this device. Settings are kept.").font(Theme.footnote)
-            }
-
-            Section {
-                LabeledContent("Version", value: appVersion)
-                Text("Jigger works offline. It has no accounts, no ads and no tracking, and your data never leaves this device unless you export or share it.")
-                    .font(Theme.footnote)
-                    .foregroundStyle(Theme.muted)
-            } header: {
-                Text("About").capsLabel()
-            }
+            .listRowBackground(Theme.surface)
+            .listRowSeparatorTint(Theme.line)
         }
-        .font(Theme.body)
+        .tint(Theme.muted)
         .scrollContentBackground(.hidden)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Settings")
@@ -139,6 +140,24 @@ struct SettingsView: View {
             return
         }
         store.importBackup(data)
+    }
+}
+
+/// How oz, mL and weights are handled, for anyone checking the math.
+private struct ConversionsView: View {
+    var body: some View {
+        List {
+            Section {
+                Text("Costs are always calculated from exactly what you typed, using exact unit factors.")
+                Text("When you switch between oz and mL, pours are shown using the bar convention of 1 oz ≈ 30 mL, so 1.5 oz shows as 45 mL. Switching never changes what you entered.")
+                Text("Fluid ounces measure volume; “oz wt” measures weight.")
+            }
+            .listRowBackground(Theme.surface)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg.ignoresSafeArea())
+        .navigationTitle("Conversions")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

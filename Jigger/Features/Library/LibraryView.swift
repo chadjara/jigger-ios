@@ -13,40 +13,28 @@ struct LibraryView: View {
     var body: some View {
         let items = store.filteredLibrary(query)
         List {
-            Section {
-                Text("Save the bottles and produce you buy often. Change a price here and every recipe using it recalculates, unless that recipe has its own custom price.")
-                    .font(Theme.subhead)
-                    .foregroundStyle(Theme.muted)
+            if store.library.isEmpty {
+                EmptyStateView(systemImage: "bookmark", title: "Nothing saved yet",
+                               message: "Save the bottles and produce you buy often. Change a price here and every recipe using it recalculates.",
+                               actionTitle: "Add an ingredient") { editing = .new }
                     .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-            Section {
-                if store.library.isEmpty {
-                    EmptyStateView(title: "Nothing saved yet",
-                                   message: "Tap + to add a bottle, or open any ingredient in Mix and tap Save to My Ingredients.",
-                                   actionTitle: "Add an ingredient") { editing = .new }
-                        .listRowBackground(Color.clear)
-                } else if items.isEmpty {
-                    EmptyStateView(title: nil, message: "No ingredient matches “\(query)”.").listRowBackground(Color.clear)
-                } else {
-                    ForEach(items) { item in
-                        LibraryRow(item: item) { editing = .item(item.id) }
-                            .listRowBackground(Theme.surface)
-                            .listRowSeparatorTint(Theme.line)
-                            .swipeActions {
-                                Button(role: .destructive) { store.deleteLibraryItem(item.id) } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
+            } else if items.isEmpty {
+                ContentUnavailableView.search(text: query).listRowBackground(Color.clear)
+            } else {
+                ForEach(items) { item in
+                    LibraryRow(item: item) { editing = .item(item.id) }
+                        .listRowBackground(Theme.surface)
+                        .listRowSeparatorTint(Theme.line)
+                        .swipeActions {
+                            Button(role: .destructive) { store.deleteLibraryItem(item.id) } label: {
+                                Label("Delete", systemImage: "trash")
                             }
-                    }
-                }
-            } header: {
-                if !store.library.isEmpty {
-                    Text("Saved · \(store.library.count)").capsLabel()
+                        }
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, 16, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .background(Theme.bg.ignoresSafeArea())
         .searchable(text: $query, prompt: "Search ingredients")
@@ -57,6 +45,7 @@ struct LibraryView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { editing = .new } label: { Image(systemName: "plus") }
+                    .tint(Theme.text)
                     .accessibilityLabel("Add ingredient")
                     .accessibilityIdentifier("libAdd")
             }
@@ -70,6 +59,7 @@ struct LibraryView: View {
 /// A saved ingredient at a glance: name, package and price, cost per pour unit, and where it's used.
 private struct LibraryRow: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     let item: JiggerCore.LibraryItem // qualified: SwiftUI also exports a LibraryItem
     let open: () -> Void
 
@@ -77,35 +67,29 @@ private struct LibraryRow: View {
         let used = store.usageCount(item.id)
         let bad = !store.invalidFields(item).isEmpty
         let unit = unitCost(price: item.price, size: item.size, sizeUnit: item.sizeUnit, volumeDisplayUnit: store.settings.displayUnit)
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+        AdaptiveRow {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(item.name.isEmpty ? "Unnamed ingredient" : item.name)
-                    .font(Theme.body)
+                    .font(Theme.name)
                     .foregroundStyle(Theme.text)
-                    .lineLimit(1)
                 Text("\(store.packageLabel(size: item.size, unit: item.sizeUnit)) · \(store.money(typed: item.price))")
-                    .font(Theme.caption)
+                    .font(Theme.detail)
                     .foregroundStyle(bad ? Theme.danger : Theme.muted)
                 Text(used > 0 ? "In \(used) recipe\(used == 1 ? "" : "s")" : "Not in a recipe")
                     .font(Theme.caption)
-                    .foregroundStyle(used > 0 ? Theme.brass : Theme.faint)
+                    .foregroundStyle(Theme.faint)
                     .accessibilityIdentifier("lib.\(item.name).used")
             }
-            Spacer(minLength: 8)
+            RowSpacer()
             if let unit {
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text(store.money(unit.amount))
-                        .font(Theme.figure(20, relativeTo: .title3))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.text)
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
+                    Text(store.money(unit.amount)).font(Theme.figure(23, relativeTo: .title3)).foregroundStyle(Theme.text)
                     Text("per \(unit.basis.label)").font(Theme.caption).foregroundStyle(Theme.faint)
                 }
+                .layoutPriority(1)
             }
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.faint)
-                .accessibilityHidden(true)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
@@ -135,8 +119,9 @@ struct LibraryItemEditor: View {
 
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let target: LibraryEditorTarget
-    /// Also show Save/Cancel or Done along the bottom (regular-width screens; see `sheetActionBar`).
+    /// Save/Cancel or Done along the bottom instead of the top (regular-width screens; see `sheetActionBar`).
     var actionBar = false
     @State private var name = ""
     @State private var price = ""
@@ -155,7 +140,6 @@ struct LibraryItemEditor: View {
             Form {
                 Section {
                     TextField("Ingredient name, e.g. Tito’s Vodka", text: $name)
-                        .font(Theme.input)
                         .textInputAutocapitalization(.words)
                         .submitLabel(.next)
                         .onSubmit { focus = .price }
@@ -163,7 +147,7 @@ struct LibraryItemEditor: View {
                         .accessibilityLabel("Ingredient name")
                         .accessibilityIdentifier("libEditor.name")
                 } header: {
-                    Text("Ingredient").capsLabel()
+                    FormHeader("Ingredient")
                 } footer: {
                     FieldMessage(text: shown(messages[.name]), identifier: "libEditor.error.name")
                 }
@@ -171,45 +155,28 @@ struct LibraryItemEditor: View {
 
                 Section {
                     LabeledContent("Price paid") {
-                        HStack(spacing: 4) {
-                            Spacer(minLength: 0)
-                            Text(store.currencySymbol).foregroundStyle(Theme.faint)
-                            TextField("0.00", text: numeric($price))
-                                .font(Theme.input)
-                                .keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
-                                .frame(maxWidth: 120)
-                                .focused($focus, equals: .price)
-                                .accessibilityLabel("Price paid")
-                                .accessibilityIdentifier("libEditor.price")
-                        }
+                        NumberField(text: numeric($price), placeholder: "0.00", prefix: store.currencySymbol, plain: true,
+                                    identifier: "libEditor.price", spokenLabel: "Price paid", focus: $focus, focusValue: .price)
                     }
                     LabeledContent("Package size") {
-                        TextField("750", text: numeric($size))
-                            .font(Theme.input)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 120)
-                            .focused($focus, equals: .size)
-                            .accessibilityLabel("Package size")
-                            .accessibilityIdentifier("libEditor.size")
+                        NumberField(text: numeric($size), placeholder: "750", plain: true,
+                                    identifier: "libEditor.size", spokenLabel: "Package size", focus: $focus, focusValue: .size)
                     }
                     Picker("Unit", selection: $unit) {
                         ForEach(Catalog.packageUnits, id: \.self) { u in Text(u.label).tag(u) }
                     }
-                    .pickerStyle(.menu)
+                    .formPickerStyle()
                     .accessibilityIdentifier("libEditor.unit")
                 } header: {
-                    Text("What you paid").capsLabel()
+                    FormHeader("What you paid")
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         FieldMessage(text: shown(messages[.price]), identifier: "libEditor.error.price")
                         FieldMessage(text: shown(messages[.size]), identifier: "libEditor.error.size")
                         if let id = existingID {
                             let used = store.usageCount(id)
-                            Text(used > 0 ? "Used in \(used) saved recipe\(used == 1 ? "" : "s"). A new price updates them, except recipes with their own custom price."
-                                          : "Not in a saved recipe yet.")
-                                .font(Theme.footnote)
+                            FormNote(used > 0 ? "Used in \(used) saved recipe\(used == 1 ? "" : "s"). A new price updates them, except recipes with their own custom price."
+                                              : "Not in a saved recipe yet.")
                         }
                     }
                 }
@@ -221,6 +188,8 @@ struct LibraryItemEditor: View {
                             dismiss()
                             store.deleteLibraryItem(id)
                         } label: { Label("Delete ingredient", systemImage: "trash") }
+                            .foregroundStyle(Theme.danger)
+                            .tint(Theme.danger)
                             .accessibilityIdentifier("libEditor.delete")
                     }
                     .listRowBackground(Theme.surface)
@@ -236,24 +205,24 @@ struct LibraryItemEditor: View {
             .navigationTitle(existingID == nil ? "New ingredient" : (name.isEmpty ? "Ingredient" : name))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if existingID == nil {
+                if !actionBar && existingID == nil {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Cancel") { dismiss() }.accessibilityIdentifier("libEditor.cancel")
+                        Button("Cancel") { dismiss() }.tint(Theme.text).accessibilityIdentifier("libEditor.cancel")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { save() } label: { Text("Save").font(Theme.emphasis) }
+                        Button { save() } label: { Text("Save").font(Theme.button) }
                             .disabled(!messages.isEmpty)
                             .accessibilityIdentifier("libEditor.save")
                     }
-                } else {
+                } else if !actionBar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { dismiss() } label: { Text("Done").font(Theme.emphasis) }
+                        Button { dismiss() } label: { Text("Done").font(Theme.button) }
                             .accessibilityIdentifier("libEditor.done")
                     }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button { focus = nil } label: { Text("Done").font(Theme.emphasis) }
+                    Button { focus = nil } label: { Text("Done").fontWeight(.semibold) }
                         .accessibilityIdentifier("keyboardDone")
                 }
             }
@@ -264,7 +233,7 @@ struct LibraryItemEditor: View {
             .onChange(of: unit) { if let id = existingID { store.setLibrarySizeUnit(id, unit) } }
         }
         .tint(Theme.brass)
-        .font(Theme.body)
+        .pageSheet(typeSize.isAccessibilitySize)
     }
 
     /// New items stay quiet until something has been typed; existing items always show what's wrong.

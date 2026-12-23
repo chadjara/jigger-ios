@@ -46,13 +46,13 @@ struct IngredientEditor: View {
                             .accessibilityLabel("Fraction bar")
                     }
                     Spacer()
-                    Button { focus = nil } label: { Text("Done").font(Theme.emphasis) }
+                    Button { focus = nil } label: { Text("Done").fontWeight(.semibold) }
                         .accessibilityIdentifier("keyboardDone")
                 }
             }
         }
-        .tint(Theme.brass)
-        .font(Theme.body)
+        .tint(Theme.text)
+        .pageSheet()
         .onAppear {
             guard let f = focusOnOpen else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { focus = f }
@@ -74,27 +74,23 @@ struct IngredientEditor: View {
         return Form {
             // Live cost
             Section {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Cost per drink").capsLabel()
-                        Text(store.lineShareText(result, totals: totals))
-                            .font(Theme.caption).foregroundStyle(Theme.faint)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Cost per drink").font(Theme.label).foregroundStyle(Theme.muted)
+                    AdaptiveRow(alignment: .firstTextBaseline) {
+                        PriceText(value: store.lineCostText(result), font: Theme.figure(48),
+                                  color: result?.status == .ok ? Theme.text : Theme.faint, identifier: "editor.cost")
+                            .flushFigure(48)
+                        RowSpacer()
+                        Text(store.lineShareText(result, totals: totals)).font(Theme.label).foregroundStyle(Theme.muted)
                     }
-                    Spacer()
-                    Text(store.lineCostText(result))
-                        .font(Theme.figure(34, relativeTo: .title))
-                        .monospacedDigit()
-                        .foregroundStyle(result?.status == .ok ? Theme.text : Theme.faint)
-                        .accessibilityIdentifier("editor.cost")
                 }
-                .padding(.vertical, 4)
+                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
             }
-            .listRowBackground(Theme.surface)
+            .listRowBackground(Color.clear)
 
             // Name
             Section {
                 TextField("Ingredient name, e.g. Tito’s Vodka", text: nameBinding(line, resolved))
-                    .font(Theme.input)
                     .textInputAutocapitalization(.words)
                     .submitLabel(.next)
                     .onSubmit { focus = item == nil ? .price : .amount }
@@ -110,12 +106,11 @@ struct IngredientEditor: View {
                     .accessibilityIdentifier("editor.saveToLibrary")
                 }
             } header: {
-                Text("Ingredient").capsLabel()
+                FormHeader("Ingredient")
             } footer: {
                 if item != nil {
-                    Text(line.priceOverride ? "From My Ingredients, with a custom price in this recipe."
-                                            : "From My Ingredients. Edit its name and package there; the price flows into every recipe.")
-                        .font(Theme.footnote)
+                    FormNote(line.priceOverride ? "From My Ingredients, with a custom price in this recipe."
+                                                : "From My Ingredients. Edit its name and package there; the price flows into every recipe.")
                         .accessibilityIdentifier("editor.tag")
                 }
             }
@@ -124,18 +119,9 @@ struct IngredientEditor: View {
             // Price and package
             Section {
                 LabeledContent("Price paid") {
-                    HStack(spacing: 4) {
-                        Spacer(minLength: 0)
-                        Text(store.currencySymbol).foregroundStyle(Theme.faint)
-                        TextField("0.00", text: textBinding(line, .price, resolved.price))
-                            .font(Theme.input)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 120)
-                            .focused($focus, equals: .price)
-                            .accessibilityLabel("Price paid")
-                            .accessibilityIdentifier("editor.price")
-                    }
+                    NumberField(text: textBinding(line, .price, resolved.price), placeholder: "0.00", prefix: store.currencySymbol,
+                                plain: true, identifier: "editor.price", spokenLabel: "Price paid",
+                                focus: $focus, focusValue: .price)
                 }
                 if let item, line.priceOverride {
                     Button("Use saved price, \(store.money(typed: item.price))") { store.revertPrice(line.id) }
@@ -143,55 +129,50 @@ struct IngredientEditor: View {
                 }
                 packageRows(line, resolved: resolved, linked: item != nil)
             } header: {
-                Text("What you paid").capsLabel()
+                FormHeader("What you paid")
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    FieldMessage(text: errors[.price], identifier: "editor.error.price")
-                    FieldMessage(text: errors[.size], identifier: "editor.error.size")
+                if errors[.price] != nil || errors[.size] != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        FieldMessage(text: errors[.price], identifier: "editor.error.price")
+                        FieldMessage(text: errors[.size], identifier: "editor.error.size")
+                    }
                 }
             }
             .listRowBackground(Theme.surface)
 
             // Pour
             Section {
-                HStack(spacing: 10) {
-                    TextField(dim == .count ? "1/2" : "0", text: amountBinding(line))
-                        .font(Theme.input)
-                        .keyboardType(.decimalPad)
-                        .frame(maxWidth: 110)
-                        .focused($focus, equals: .amount)
-                        .accessibilityLabel("Used per drink")
-                        .accessibilityIdentifier("editor.amount")
-                    amountUnit(line, dim: dim)
-                    Spacer(minLength: 0)
+                AdaptiveRow {
+                    HStack(spacing: 10) {
+                        NumberField(text: amountBinding(line), placeholder: dim == .count ? "1/2" : "0",
+                                    identifier: "editor.amount", spokenLabel: "Used per drink",
+                                    focus: $focus, focusValue: .amount)
+                        amountUnit(line, dim: dim)
+                    }
+                    .fixedSize()
+                    RowSpacer()
                     Stepper("Adjust pour", onIncrement: { store.stepPour(line.id, by: 1) },
                             onDecrement: { store.stepPour(line.id, by: -1) })
                         .labelsHidden()
                         .accessibilityLabel("Adjust pour by \(plainString(store.pourStep(line))) \(store.unitLabel(store.displayAmountUnit(line), pour: true))")
                         .accessibilityIdentifier("editor.stepper")
                 }
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 if dim == .volume {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(Catalog.pours(for: store.settings.displayUnit), id: \.self) { pour in
-                                Chip(title: pour, selected: store.isPourSelected(line, pour), identifier: "editor.pour.\(pour)") {
-                                    store.tapPour(line.id, pour)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .accessibilityLabel("Common pours")
+                    PourChips(pours: Catalog.pours(for: store.settings.displayUnit),
+                              isSelected: { store.isPourSelected(line, $0) }, choose: { store.tapPour(line.id, $0) })
                 }
                 if let note = store.enteredAsNote(line) {
-                    Text(note).font(Theme.note).foregroundStyle(Theme.muted).accessibilityIdentifier("editor.enteredAs")
+                    Text(note).font(Theme.detail).foregroundStyle(Theme.muted).accessibilityIdentifier("editor.enteredAs")
                 }
             } header: {
-                Text("Used per drink").capsLabel()
+                FormHeader("Used per drink")
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    FieldMessage(text: errors[.amount], identifier: "editor.error.amount")
-                    FieldMessage(text: warnings[.amount], kind: .warning, identifier: "editor.warning.amount")
+                if errors[.amount] != nil || warnings[.amount] != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        FieldMessage(text: errors[.amount], identifier: "editor.error.amount")
+                        FieldMessage(text: warnings[.amount], kind: .warning, identifier: "editor.warning.amount")
+                    }
                 }
             }
             .listRowBackground(Theme.surface)
@@ -199,27 +180,18 @@ struct IngredientEditor: View {
             // Waste
             Section {
                 LabeledContent("Waste") {
-                    HStack(spacing: 4) {
-                        Spacer(minLength: 0)
-                        TextField(store.draft.wastePct.isEmpty ? "0" : store.draft.wastePct, text: textBinding(line, .wastePct, line.wastePct))
-                            .font(Theme.input)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 70)
-                            .focused($focus, equals: .waste)
-                            .accessibilityLabel("Waste percent for this ingredient")
-                            .accessibilityIdentifier("editor.waste")
-                        Text("%").foregroundStyle(Theme.faint)
-                    }
+                    NumberField(text: textBinding(line, .wastePct, line.wastePct),
+                                placeholder: store.draft.wastePct.isEmpty ? "0" : store.draft.wastePct, suffix: "%",
+                                plain: true, identifier: "editor.waste", spokenLabel: "Waste percent for this ingredient",
+                                focus: $focus, focusValue: .waste)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     FieldMessage(text: errors[.waste], identifier: "editor.error.waste")
                     FieldMessage(text: warnings[.waste], kind: .warning, identifier: "editor.warning.waste")
-                    Text(store.draft.wastePct.isEmpty
-                         ? "Spills and spoilage. Leave empty for no waste, or set one % for every ingredient on the Mix screen."
-                         : "Leave empty to use the recipe’s \(store.draft.wastePct)% waste.")
-                        .font(Theme.footnote)
+                    FormNote(store.draft.wastePct.isEmpty
+                             ? "Spills and spoilage. Leave empty for no waste, or set one % for every ingredient on the Mix screen."
+                             : "Leave empty to use the recipe’s \(store.draft.wastePct)% waste.")
                 }
             }
             .listRowBackground(Theme.surface)
@@ -231,10 +203,13 @@ struct IngredientEditor: View {
                 } label: {
                     Label("Remove ingredient", systemImage: "trash")
                 }
+                .foregroundStyle(Theme.danger)
+                .tint(Theme.danger)
                 .accessibilityIdentifier("editor.remove")
             }
             .listRowBackground(Theme.surface)
         }
+        .contentMargins(.top, 8, for: .scrollContent)   // the cost sits close under the title
         .keyboardDoneBarless()
         .navigationTitle(resolved.name.isEmpty ? "Ingredient \(number)" : resolved.name)
         // Done is a full-width button along the bottom on every device: thumb-friendly, above the keyboard,
@@ -258,24 +233,18 @@ struct IngredientEditor: View {
                 }
                 Text("Custom size or unit…").tag("custom")
             }
-            .pickerStyle(.menu)
+            .formPickerStyle()
             .accessibilityIdentifier("editor.package")
         } else {
             LabeledContent("Package size") {
-                TextField("Size", text: textBinding(line, .size, line.size))
-                    .font(Theme.input)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 100)
-                    .focused($focus, equals: .size)
-                    .accessibilityLabel("Package size")
-                    .accessibilityIdentifier("editor.size")
+                NumberField(text: textBinding(line, .size, line.size), placeholder: "Size", plain: true,
+                            identifier: "editor.size", spokenLabel: "Package size", focus: $focus, focusValue: .size)
             }
             Picker("Unit", selection: Binding(get: { JiggerUnit(rawValue: line.sizeUnit) ?? .ml },
                                               set: { store.setSizeUnit(line.id, $0) })) {
                 ForEach(Catalog.packageUnits, id: \.self) { u in Text(u.label).tag(u) }
             }
-            .pickerStyle(.menu)
+            .formPickerStyle()
             .accessibilityIdentifier("editor.sizeUnit")
             Button("Use bottle sizes") { store.usePresetPackages(line.id) }
         }
@@ -295,6 +264,7 @@ struct IngredientEditor: View {
                 ForEach(Catalog.weightPourUnits, id: \.self) { u in Text(u.label).tag(u) }
             }
             .pickerStyle(.menu)
+            .tint(Theme.muted)
             .labelsHidden()
             .fixedSize()
             .accessibilityIdentifier("editor.amountUnit")
@@ -355,4 +325,38 @@ struct IngredientEditor: View {
 private extension View {
     /// The editor declares its own keyboard bar (with fraction keys), so it only adds drag-to-dismiss.
     func keyboardDoneBarless() -> some View { scrollDismissesKeyboard(.interactively) }
+}
+
+/// The common pours: one row where they all fit, otherwise rows of four, so none is ever hidden.
+private struct PourChips: View {
+    let pours: [String]
+    let isSelected: (String) -> Bool
+    let choose: (String) -> Void
+    private let columns = 4
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { ForEach(pours, id: \.self) { chip($0) } }
+            VStack(spacing: 8) {
+                ForEach(Array(stride(from: 0, to: pours.count, by: columns)), id: \.self) { start in
+                    HStack(spacing: 8) {
+                        ForEach(start..<(start + columns), id: \.self) { i in
+                            if i < pours.count {
+                                chip(pours[i], expands: true)
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Common pours")
+    }
+
+    private func chip(_ pour: String, expands: Bool = false) -> some View {
+        Chip(title: pour, selected: isSelected(pour), expands: expands, identifier: "editor.pour.\(pour)") { choose(pour) }
+    }
 }

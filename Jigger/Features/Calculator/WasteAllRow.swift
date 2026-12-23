@@ -14,46 +14,40 @@ struct WasteAllRow: View {
         let own = store.linesWithOwnWaste
         let pct = draft.wastePct.trimmingCharacters(in: .whitespaces)
 
-        VStack(alignment: .leading, spacing: 10) {
-            Hairline(color: Theme.lineStrong)
-            HStack(alignment: .bottom, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
+            AdaptiveRow {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Waste · all ingredients").capsLabel(Theme.text)
+                    Text("Waste").font(Theme.name).foregroundStyle(Theme.text)
                     Text("Spills, overpours and spoilage. Applies to every ingredient without its own %.")
-                        .font(Theme.footnote)
+                        .font(Theme.detail)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
-                JField(label: nil, text: binding, placeholder: "0", suffix: "%", invalid: error != nil,
-                       identifier: "recipeWaste", focus: focus, focusValue: .recipeWaste,
-                       spokenLabel: "Waste percent for all ingredients")
-                    .frame(width: 84)
+                RowSpacer()
+                NumberField(text: store.binding(.wastePct), suffix: "%", invalid: error != nil,
+                            identifier: "recipeWaste", spokenLabel: "Waste percent for all ingredients",
+                            focus: focus, focusValue: .recipeWaste)
+                    .fixedSize()
             }
             FieldMessage(text: error, identifier: "recipeWasteError")
             if error == nil, let w = parseNumber(draft.wastePct).value, w > 50 {
                 FieldMessage(text: "Over 50% waste is unusual. Check the waste %.", kind: .warning)
             }
             if own > 0 {
-                HStack(alignment: .center, spacing: 12) {
+                AdaptiveRow {
                     Text(own == 1 ? "1 ingredient uses its own %" : "\(own) ingredients use their own %")
-                        .font(Theme.footnote)
-                        .foregroundStyle(Theme.faint)
-                    Spacer(minLength: 8)
+                        .font(Theme.detail)
+                        .foregroundStyle(Theme.muted)
+                    RowSpacer()
                     Button(pct.isEmpty ? "Clear their %" : "Use \(pct)% for all") {
                         focus.wrappedValue = nil
                         store.applyRecipeWasteToAll()
                     }
-                    .buttonStyle(.jSmall())
+                    .buttonStyle(JButtonStyle(compact: true, onCard: true))
                     .disabled(error != nil)
                     .accessibilityIdentifier("applyWasteToAll")
                 }
             }
         }
-        .padding(.bottom, 16)
-    }
-
-    private var binding: Binding<String> {
-        Binding(get: { store.draft.wastePct }, set: { store.setRecipe(.wastePct, store.normalizeTyped($0)) })
     }
 }

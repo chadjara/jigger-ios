@@ -17,7 +17,7 @@ It works fully offline. There is no backend, no accounts, no ads, no analytics a
 - **Cost analysis PDF:** print with AirPrint, Save to Files, or Share.
 - **Backup:** JSON export and import, compatible with the website's backups.
 - **Settings:** currency and appearance (dark charcoal and brass by default; also light or match the device).
-- **Layout:** iPad uses a sidebar with the calculator and summary side by side. iPhone uses tabs, with a pinned cost bar.
+- **Layout:** iPad uses a sidebar with the calculator and summary side by side. iPhone uses tabs, with a cost bar that appears once the result scrolls out of view.
 
 ## Project layout
 
@@ -52,7 +52,7 @@ Everything builds in GitHub Actions; no Mac is needed.
 Two numbers identify every upload: the **version** (`MARKETING_VERSION` in `project.yml`) and the **build number** (the `TestFlight` workflow's run number, set automatically). TestFlight shows them as "1.0.0 (4)".
 
 - **Before the App Store launch:** the version stays **1.0.0**. Each TestFlight upload is a new build of 1.0.0 (builds 4, 5, 6, …), and the first App Store release ships as 1.0.0.
-- **After launch** (semantic versioning, live since November 2026 at 1.0.0): 1.0.1 for fixes, 1.1.0 for new features, 2.0.0 for a major overhaul. Change `MARKETING_VERSION` in the PR that starts the release; the build number keeps counting up on its own.
+- **After launch** (semantic versioning, live since November 2026 at 1.0.0): 1.0.1 for fixes, 1.1.0 for new features or a redesign, 2.0.0 for a major overhaul. Change `MARKETING_VERSION` in the PR that starts the release; the build number keeps counting up on its own.
 
 ### Signing setup (one time)
 

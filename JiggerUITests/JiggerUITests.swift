@@ -12,9 +12,14 @@ final class JiggerUITests: XCTestCase {
     // MARK: - Helpers
 
     @discardableResult
-    private func launch(reset: Bool = true, seed: String? = nil) -> XCUIApplication {
+    private func launch(reset: Bool = true, seed: String? = nil, textSize: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uitesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (reset ? ["-reset"] : [])
+        if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
+        // Tests launch the app with every system log line copied to a terminal. On a busy machine that terminal
+        // backs up and the app waits for it, which showed up as random "Timed out while evaluating UI query".
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
         // Optional backup to preload (UI tests only; see JiggerApp).
         if let seed { app.launchEnvironment["JIGGER_SEED"] = seed }
         app.launch()
@@ -115,7 +120,8 @@ final class JiggerUITests: XCTestCase {
     }
 
     /// Scrolls until the field is in view and not covered (e.g. by a sheet's bottom Done bar), as a person
-    /// would before tapping it.
+    /// would before tapping it. A field peeking out at the very top counts as hidden too: a tap that close to
+    /// the edge of the screen is iOS's "scroll to top", not a tap on the field.
     private func revealField(_ f: XCUIElement) {
         let bar = app.buttons["editor.done"].firstMatch
         // `isHittable` can still say yes for a field sitting under the bar, so compare positions instead.
@@ -124,11 +130,22 @@ final class JiggerUITests: XCTestCase {
             if bar.exists { return f.frame.maxY > bar.frame.minY - 8 }
             return !f.isHittable
         }
+        func aboveTheTop() -> Bool { f.exists && f.frame.minY < app.windows.firstMatch.frame.minY + 100 }
         var tries = 0
-        while covered() && tries < 5 {
-            scrollSheetUp(above: bar)
+        while tries < 5 {
+            if aboveTheTop() { scrollSheetDown() } else if covered() { scrollSheetUp(above: bar) } else { break }
             tries += 1
         }
+    }
+
+    /// Drags a scrolled-down sheet's content back down by 150 pt, slowly like `scrollSheetUp`.
+    private func scrollSheetDown() {
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let window = app.windows.firstMatch.frame
+        let start = origin.withOffset(CGVector(dx: window.midX, dy: window.minY + 200))
+        let end = origin.withOffset(CGVector(dx: window.midX, dy: window.minY + 350))
+        start.press(forDuration: 0.1, thenDragTo: end)
+        Thread.sleep(forTimeInterval: 0.5)
     }
 
     /// Drags the open sheet's content up by about 250 pt, slowly so it doesn't fling: the list stops where
@@ -468,6 +485,42 @@ final class JiggerUITests: XCTestCase {
             XCTAssertEqual(keyboard.frame.minX, window.frame.minX, accuracy: 1, "keyboard is offset from the app")
             dismissKeyboard()
         }
+    }
+
+    /// At the largest accessibility text size nothing runs off the side of the screen, and the main
+    /// controls can still be reached and used.
+    func testMainControlsWorkAtTheLargestTextSize() {
+        launch(textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let window = app.windows.firstMatch.frame
+        XCTAssertEqual(text("drinkCost"), "$3.69")
+        XCTAssertEqual(text("suggestedPrice"), "$18.47")
+        for id in ["drinkCost", "suggestedPrice", "row0.name", "row0.cost", "addIngredient", "addFromLibrary", "recipeWaste",
+                   "targetPct", "menuPrice", "bevCostPct", "grossProfit", "servings.100", "sharePDF"] {
+            let e = element(id)
+            XCTAssertTrue(e.waitForExistence(timeout: 5), "\(id) not found")
+            XCTAssertGreaterThanOrEqual(e.frame.minX, window.minX, "\(id) runs off the left edge")
+            XCTAssertLessThanOrEqual(e.frame.maxX, window.maxX, "\(id) runs off the right edge")
+        }
+        let row = element("row0.name")
+        var tries = 0
+        while !row.isHittable && tries < 6 { app.swipeUp(); tries += 1 }
+        row.tap()
+        XCTAssertTrue(app.buttons["editor.done"].firstMatch.waitForExistence(timeout: 5), "ingredient editor didn't open")
+        XCTAssertTrue(app.buttons["editor.done"].firstMatch.isHittable, "Done can't be reached")
+        closeEditor()
+    }
+
+    /// The bottom bar stays away while the result is on screen, takes over once it has scrolled off, and
+    /// leads back to it.
+    func testBottomBarAppearsOnlyAfterTheResultScrollsAway() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPad keeps the result beside the ingredients")
+        launch()
+        XCTAssertFalse(element("showSummary").exists, "the bar repeats a result that's already on screen")
+        app.swipeUp()
+        XCTAssertTrue(element("showSummary").waitForExistence(timeout: 5), "bar didn't appear")
+        tap("showSummary")
+        XCTAssertTrue(element("showSummary").waitForNonExistence(timeout: 5), "bar didn't leave")
+        XCTAssertTrue(element("drinkCost").isHittable, "didn't go back to the result")
     }
 
     /// iPad: sidebar navigation with the calculator and summary side by side.
