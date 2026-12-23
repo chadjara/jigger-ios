@@ -36,7 +36,7 @@ struct ReorderSheet: View {
             .environment(\.editMode, .constant(.active))
             .scrollContentBackground(.hidden)
             .background(Theme.bg.ignoresSafeArea())
-            .sheetActionBar(actionBar, [SheetAction(id: "reorderDoneBar", title: "Done") { dismiss() }])
+            .sheetActionBar(actionBar, [SheetAction(id: "reorderDone", title: "Done") { dismiss() }])
             .navigationTitle("Reorder")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
