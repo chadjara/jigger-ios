@@ -18,6 +18,8 @@ final class ScreenshotTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-uitesting", "-reset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["JIGGER_SEED"] = DemoData.backup
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"   // see JiggerUITests.launch
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
         app.launch()
         XCTAssertTrue(element("recipeName").waitForExistence(timeout: 20))
         // iPad stays portrait: landscape App Store screenshots show up sideways in share cards.
@@ -121,6 +123,8 @@ final class ScreenshotTests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", textSize]
         app.launchEnvironment["JIGGER_THEME"] = theme
         if let seed { app.launchEnvironment["JIGGER_SEED"] = seed }
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"   // see JiggerUITests.launch
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
         app.launch()
         _ = element("recipeName")
     }

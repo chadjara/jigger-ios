@@ -16,6 +16,10 @@ final class JiggerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-uitesting", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (reset ? ["-reset"] : [])
         if let textSize { app.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
+        // Tests launch the app with every system log line copied to a terminal. On a busy machine that terminal
+        // backs up and the app waits for it, which showed up as random "Timed out while evaluating UI query".
+        app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
         // Optional backup to preload (UI tests only; see JiggerApp).
         if let seed { app.launchEnvironment["JIGGER_SEED"] = seed }
         app.launch()

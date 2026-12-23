@@ -21,8 +21,9 @@ struct CalculatorView: View {
     @State private var showReorder = false
     /// The ingredient open in the editor sheet.
     @State private var editing: EditorTarget?
-    /// True once the result at the top has scrolled away, when the bottom bar takes over.
-    @State private var resultHidden = false
+    /// Whether the result at the top has scrolled away. Only the bottom bar reads it, so crossing the line
+    /// redraws the bar and nothing else.
+    @State private var scrolledAway = ScrolledAway()
 
     var body: some View {
         let totals = store.draftTotals
@@ -88,7 +89,8 @@ struct CalculatorView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         masthead
                         ResultHeader(totals: totals)
-                            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 48 } action: { resultHidden = $0 }
+                            .onGeometryChange(for: Bool?.self) { ScrolledAway.reading($0.frame(in: .scrollView).maxY) }
+                                action: { scrolledAway.update($0) }
                     }
                     .id("top")
                     exampleNotice
@@ -104,18 +106,13 @@ struct CalculatorView: View {
                 .frame(maxWidth: .infinity)
                 .tapBackgroundToDismissKeyboard()
             }
-            // Floats over the page rather than insetting it: an inset would resize the scroll view, which can
-            // move the result back into view, which hides the bar again, without end.
+            // Floats over the page rather than insetting it, so showing it never moves the page underneath.
             .overlay(alignment: .bottom) {
                 // Out of the way while typing, so nothing crowds the keyboard and its Done bar.
-                if focus == nil && resultHidden {
-                    CostBar(totals: totals) {
-                        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .top) }
-                    }
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                FloatingCostBar(scrolledAway: scrolledAway, typing: focus != nil, totals: totals) {
+                    withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .top) }
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: resultHidden)
         }
     }
 
@@ -262,6 +259,45 @@ struct CalculatorView: View {
             AdditionalCostsSection(totals: totals, focus: $focus).padding(.horizontal, Theme.cardPadding)
         }
         .card(padding: 0)
+    }
+}
+
+/// Remembers whether the result has scrolled out of view.
+@Observable
+private final class ScrolledAway {
+    private(set) var value = false
+
+    /// Two lines with a gap between them: the bar arrives once the result is nearly gone and leaves once it's
+    /// well back. With a single line, a result resting right on it could flip the bar on and off without end.
+    static func reading(_ bottomEdge: CGFloat) -> Bool? {
+        if bottomEdge < 24 { return true }
+        if bottomEdge > 120 { return false }
+        return nil
+    }
+
+    func update(_ reading: Bool?) {
+        guard let reading, reading != value else { return }
+        value = reading
+    }
+}
+
+/// Eases the cost bar in and out.
+private struct FloatingCostBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let scrolledAway: ScrolledAway
+    let typing: Bool
+    let totals: RecipeTotals
+    let showResult: () -> Void
+
+    var body: some View {
+        let shown = scrolledAway.value && !typing
+        ZStack {
+            if shown {
+                CostBar(totals: totals, showResult: showResult)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: shown)
     }
 }
 
