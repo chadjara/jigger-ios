@@ -95,6 +95,16 @@ struct RootView: View {
                 }
             }
         .background(Theme.bg.ignoresSafeArea())
+        // Number fields hug their number, so a tap can easily land before its first digit, where delete does
+        // nothing and typing 15 over 14 makes 1514. Editing always starts at the end; later taps move freely.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextField,
+                  field.keyboardType == .decimalPad || field.keyboardType == .numberPad else { return }
+            // After the tap itself has placed the cursor.
+            DispatchQueue.main.async {
+                field.selectedTextRange = field.textRange(from: field.endOfDocument, to: field.endOfDocument)
+            }
+        }
         // A light tap when something is saved, removed or undone, like Apple's own apps.
         .sensoryFeedback(.impact(weight: .light), trigger: store.toast?.id)
     }
