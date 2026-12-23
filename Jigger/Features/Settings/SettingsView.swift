@@ -92,7 +92,6 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Settings")
-        .navigationBarTitleDisplayMode(.large)
         .onAppear { targetText = store.settings.targetPct; targetInvalid = false }
         .fileExporter(isPresented: $showExporter, document: exportDocument, contentType: .json,
                       defaultFilename: store.backupFileName) { result in

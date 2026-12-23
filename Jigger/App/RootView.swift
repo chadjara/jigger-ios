@@ -124,8 +124,7 @@ struct RootView: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .navigationSplitViewColumnWidth(ideal: typeSize.isAccessibilitySize ? 380 : 320)
                 } detail: {
-                    // A fresh stack per section: a reused one keeps Mix's small title when Settings opens.
-                    NavigationStack { content(for: section) }.id(section)
+                    NavigationStack { content(for: section) }
                 }
                 .navigationSplitViewStyle(.balanced)
             } else {
