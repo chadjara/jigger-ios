@@ -109,6 +109,9 @@ schemes:
     test:
       config: Debug
       gatherCoverageData: false
+      # Xcode's default is to film the whole screen during every UI test. The CI Macs have no hardware video
+      # encoder, so on the largest screens the filming crowds out the tests. Stills show a failure just as well.
+      preferredScreenCaptureFormat: screenshots
       targets:
         - name: JiggerTests
         - name: JiggerUITests

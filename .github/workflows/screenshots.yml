@@ -136,6 +136,7 @@ jobs:
           TEST_VERBOSE: ${{ inputs.review && '1' || '' }}
           GUARD_DIR: screenshots/hangs
         run: |
+          grep -o 'preferredScreenCaptureFormat = "[a-zA-Z]*"' Jigger.xcodeproj/xcshareddata/xcschemes/Jigger.xcscheme || true
           status=0
           for DEVICE in $DEVICES; do
             case "$DEVICE" in

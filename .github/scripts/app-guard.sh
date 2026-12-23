@@ -16,12 +16,20 @@ record() { # record <pid> <why>
   echo "::warning::The app was $2; what it was doing is saved in $(basename "$file")."
 }
 
+top_five() { # top_five <column to sort by>
+  ps -axwwo pcpu=,rss=,comm= | sort -rn -k"$1" | head -5 | awk '{n=split($0,p,"/"); printf "    %5s%% CPU %5d MB  %s\n", $1, $2/1024, (n>1 ? p[n] : $3)}'
+}
+
+machine() { # what the whole Mac is doing
+  echo "$(date -u +%T) MAC load $(uptime | sed 's/.*averages*: *//') | $(sysctl -n vm.swapusage 2>/dev/null) | disk free $(df -h / | awk 'NR==2 {print $4}')"
+  echo "  busiest:"; top_five 1
+  echo "  largest:"; top_five 2
+}
+
 while sleep "$every"; do
   looks=$((looks + 1))
   read -r pid rss cpu _ <<< "$(ps -axwwo pid=,rss=,pcpu=,comm= | awk '$4 ~ /(^|\/)Jigger$/ {print; exit}')"
-  if [ $((looks % 6)) -eq 0 ]; then
-    { echo "$(date -u +%T) biggest:"; ps -axwwo rss=,pcpu=,comm= | sort -rn | head -4 | awk '{n=split($3,p,"/"); printf "    %d MB  %s%%  %s\n", $1/1024, $2, p[n]}'; } >> "$log"
-  fi
+  [ $((looks % 6)) -eq 1 ] && machine >> "$log"
   [ -n "${pid:-}" ] || { busy=0; continue; }
   mb=$((rss / 1024)); echo "$(date -u +%T) Jigger[$pid] $mb MB ${cpu}% CPU" >> "$log"
   if [ "$mb" -gt "$limit_mb" ]; then
