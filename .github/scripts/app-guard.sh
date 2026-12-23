@@ -8,7 +8,7 @@
 set -u
 out="$1"; mkdir -p "$out"
 limit_mb="${GUARD_MB:-1500}"; every="${GUARD_EVERY:-5}"
-log="$out/app-usage.txt"; busy=0; busy_saved=""; looks=0
+log="$out/app-usage.txt"; busy=0; busy_saved=""; last_pid=""; looks=0
 
 record() { # record <pid> <why>
   local file="$out/sample-$(date -u +%H%M%S)-$2.txt"
@@ -38,7 +38,9 @@ while sleep "$every"; do
     echo "::error::The app reached $mb MB and was stopped before it could take the Mac down."
     busy=0; continue
   fi
-  # Flat out for 30 seconds or more: record it once per launch, and let the test decide.
+  # Flat out for 30 seconds or more: record it once per launch, and let the test decide. Starting up is always
+  # busy, so each launch counts from zero.
+  if [ "$pid" != "$last_pid" ]; then busy=0; last_pid="$pid"; fi
   if [ "${cpu%.*}" -ge 90 ]; then busy=$((busy + every)); else busy=0; fi
   if [ "$busy" -ge 30 ] && [ "$busy_saved" != "$pid" ]; then record "$pid" "busy-for-${busy}s"; busy_saved="$pid"; fi
 done

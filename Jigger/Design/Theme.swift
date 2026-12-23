@@ -20,6 +20,8 @@ enum Theme {
     static let faint = dynamic(0x716A60, 0x968E82)
     static let brass = dynamic(0x856423, 0xD2AB62)
     static let onBrass = dynamic(0xFFFFFF, 0x1A1714)
+    /// Behind the selected sidebar entry. Deep in both modes, because the system writes on it in white.
+    static let selection = dynamic(0x856423, 0x856423)
     static let danger = dynamic(0xB0412E, 0xEE9A88)
     static let good = dynamic(0x35703A, 0x9FCB9C)
     static let warn = dynamic(0x8A5C0B, 0xE4BB6C)

@@ -35,18 +35,18 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// One sidebar entry. The martini is an image, not a symbol, so it's told to grow with the text; and the
-/// selected entry uses the same ink on brass as every brass button.
+/// One sidebar entry. The martini is an image, not a symbol, so it's told to grow with the text. The system
+/// colours the selected entry; the others get a bright brass icon.
 private struct SidebarRow: View {
     let section: AppSection
-    @Environment(\.backgroundProminence) private var prominence
+    let selected: Bool
     @ScaledMetric(relativeTo: .body) private var martiniSize: CGFloat = 24
 
     var body: some View {
         Label {
-            Text(section.title).font(Theme.name).modifier(SelectedInk(on: prominence == .increased))
+            Text(section.title).font(Theme.name)
         } icon: {
-            icon.modifier(SelectedInk(on: prominence == .increased))
+            if selected { icon } else { icon.foregroundStyle(Theme.brass) }
         }
     }
 
@@ -56,14 +56,6 @@ private struct SidebarRow: View {
             section.icon.resizable().scaledToFit().frame(width: martiniSize, height: martiniSize)
         } else {
             section.icon
-        }
-    }
-
-    private struct SelectedInk: ViewModifier {
-        let on: Bool
-
-        func body(content: Content) -> some View {
-            if on { content.foregroundStyle(Theme.onBrass) } else { content }
         }
     }
 }
@@ -119,19 +111,21 @@ struct RootView: View {
             if wide {
                 NavigationSplitView {
                     List(AppSection.allCases, selection: sectionSelection) { s in
-                        SidebarRow(section: s)
+                        SidebarRow(section: s, selected: s == section)
                             .tag(s)
                             .accessibilityIdentifier("sidebar.\(s.rawValue)")
                     }
                     .navigationTitle("Jigger")
                     .scrollContentBackground(.hidden)
                     .background(Theme.surface)
-                    // At the largest text sizes the column widens and the names stop growing where they'd
-                    // break in the middle of a word.
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                    .tint(Theme.selection)
+                    // At the largest text sizes the column widens and the names stop growing before they'd
+                    // wrap (the selected one is bold, so it's the widest).
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .navigationSplitViewColumnWidth(ideal: typeSize.isAccessibilitySize ? 380 : 320)
                 } detail: {
-                    NavigationStack { content(for: section) }
+                    // A fresh stack per section: a reused one keeps Mix's small title when Settings opens.
+                    NavigationStack { content(for: section) }.id(section)
                 }
                 .navigationSplitViewStyle(.balanced)
             } else {
