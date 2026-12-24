@@ -38,9 +38,13 @@ on:
         type: boolean
         default: false
       version:
-        description: "Only create the App Store version (MARKETING_VERSION) and attach its build; changes no text"
+        description: "Only create the App Store version (or renumber the unsubmitted one) and attach its build; changes no text"
         type: boolean
         default: false
+      build:
+        description: "With version ticked: attach only this build number (blank: the newest)"
+        default: ""
+        required: false
       review:
         description: "Capture every screen in dark, light and largest text for a design review (never uploaded or committed)"
         type: boolean
@@ -248,6 +252,7 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          REQUIRED_BUILD: ${{ inputs.build }}
         run: |
           export MARKETING_VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"\([^"]*\)".*/\1/p' project.yml)"
           if [ "${{ inputs.version }}" = "true" ]; then

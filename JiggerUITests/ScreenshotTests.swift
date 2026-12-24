@@ -36,6 +36,8 @@ final class ScreenshotTests: XCTestCase {
             snap("\(device)-03-recipes")
             openSidebarItem("sidebar.ingredients")
             snap("\(device)-04-ingredients")
+            openSidebarItem("sidebar.recipes")
+            snapExport("\(device)-05-export")
         } else {
             snap("\(device)-01-calculator")
             // isHittable already says yes while something sits under the bottom bar, so scroll by position.
@@ -49,7 +51,19 @@ final class ScreenshotTests: XCTestCase {
             snap("\(device)-04-recipes")
             openTab("Ingredients")
             snap("\(device)-05-ingredients")
+            openTab("Recipes")
+            snapExport("\(device)-06-export")
         }
+    }
+
+    /// The export screen, from Saved Recipes, once it has counted the pages.
+    private func snapExport(_ name: String) {
+        element("recipesPDF").tap()
+        app.buttons["Export cocktails…"].firstMatch.tap()
+        let counted = app.staticTexts.matching(identifier: "export.summary")
+            .matching(NSPredicate(format: "label CONTAINS 'fits on 1 page'")).firstMatch
+        XCTAssertTrue(counted.waitForExistence(timeout: 20), "the page wasn't laid out")
+        snap(name)
     }
 
     /// Every screen in dark, light and at the largest text size, for checking the design by eye.

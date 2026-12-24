@@ -1,5 +1,7 @@
 # Creates the App Store version MARKETING_VERSION for com.chadjara.jigger if there is no editable
 # version yet, and attaches the newest valid build of that version once one has been processed.
+# A version still being prepared (never submitted) is renumbered to MARKETING_VERSION instead.
+# With REQUIRED_BUILD set, only that build number is attached, never an older one.
 # Changes no text: App Store Connect copies the description, keywords and screenshots from the
 # previous version, and the owner edits wording in App Store Connect.
 # Needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID and MARKETING_VERSION. Never prints the key or token.
@@ -52,7 +54,13 @@ versions.each { |v| puts "- #{v.dig('attributes', 'versionString')}: #{v.dig('at
 version = versions.find { |v| EDITABLE.include?(v.dig("attributes", "appStoreState")) }
 if version
   puts "\nEditable version: #{version.dig('attributes', 'versionString')} (#{version.dig('attributes', 'appStoreState')})"
-  unless version.dig("attributes", "versionString") == VERSION
+  if version.dig("attributes", "versionString") != VERSION && version.dig("attributes", "appStoreState") == "PREPARE_FOR_SUBMISSION"
+    old = version.dig("attributes", "versionString")
+    version = api(:patch, "/v1/appStoreVersions/#{version['id']}", { data: {
+      type: "appStoreVersions", id: version["id"], attributes: { versionString: VERSION }
+    } })["data"]
+    puts "Renumbered #{old} to #{version.dig('attributes', 'versionString')}"
+  elsif version.dig("attributes", "versionString") != VERSION
     abort "::error::The editable version is #{version.dig('attributes', 'versionString')}, not #{VERSION}. Change one to match."
   end
 else
@@ -63,11 +71,14 @@ else
   puts "\nCreated version #{VERSION} (#{version.dig('attributes', 'appStoreState')})"
 end
 
-builds = api(:get, "/v1/builds", nil, { "filter[app]" => app["id"], "filter[preReleaseVersion.version]" => VERSION,
-                                         "filter[processingState]" => "VALID", "sort" => "-uploadedDate", "limit" => "1" })["data"]
+filter = { "filter[app]" => app["id"], "filter[preReleaseVersion.version]" => VERSION,
+           "filter[processingState]" => "VALID", "sort" => "-uploadedDate", "limit" => "1" }
+required = ENV.fetch("REQUIRED_BUILD", "").strip
+filter["filter[version]"] = required unless required.empty?
+builds = api(:get, "/v1/builds", nil, filter)["data"]
 if (build = builds.first)
   api(:patch, "/v1/appStoreVersions/#{version['id']}/relationships/build", { data: { type: "builds", id: build["id"] } })
   puts "Build attached: #{VERSION} (#{build.dig('attributes', 'version')})"
 else
-  puts "No processed #{VERSION} build yet: run this again after the TestFlight upload finishes processing."
+  puts "No processed #{VERSION} build #{required} yet: run this again after the TestFlight upload finishes processing."
 end
