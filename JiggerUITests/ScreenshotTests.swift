@@ -115,7 +115,7 @@ final class ScreenshotTests: XCTestCase {
         dragUp(from: 0.6, to: 0.3)
         snap("\(name)-08d-export-scrolled")
         element("export.preview").tap()
-        sleep(6)
+        sleep(2)
         snap("\(name)-08e-export-preview")
         launch(theme: theme, textSize: textSize, seed: DemoData.backup)
         open("Ingredients", sidebarID: "sidebar.ingredients")

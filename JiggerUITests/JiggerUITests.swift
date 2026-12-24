@@ -427,6 +427,11 @@ final class JiggerUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, "\(id) runs off the left edge")
                 XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "\(id) runs off the right edge")
             }
+            app.buttons["export.preview"].firstMatch.tap()
+            XCTAssertTrue(element("export.pages").waitForExistence(timeout: 5), "preview didn't open")
+            let back = app.buttons["preview.back"].firstMatch
+            if back.exists { back.tap() } else { app.navigationBars["Preview"].buttons.firstMatch.tap() }
+            XCTAssertTrue(summary("2 cocktails · fits on 1 page"), "the choices should still be there after the preview")
             app.buttons["export.close"].firstMatch.tap()
             XCTAssertTrue(element("export.summary").waitForNonExistence(timeout: 5), "export screen didn't close")
         }

@@ -1,5 +1,5 @@
 import SwiftUI
-import QuickLook
+import PDFKit
 import JiggerCore
 
 /// Puts the chosen cocktails together on one page (more only when they won't fit), to preview, share or print.
@@ -15,7 +15,7 @@ struct CocktailExportView: View {
     @State private var options = CocktailPageOptions()
     @State private var query = ""
     @State private var made: Made?
-    @State private var preview: URL?
+    @State private var previewing = false
 
     /// Everything the page depends on.
     private struct Request: Equatable {
@@ -82,6 +82,14 @@ struct CocktailExportView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search recipes")
             .keyboardDoneBar()
             .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+            .navigationDestination(isPresented: $previewing) {
+                PDFPreview(data: made?.file.data ?? Data())
+                    .ignoresSafeArea(edges: .bottom)
+                    .background(Theme.bg.ignoresSafeArea())
+                    .navigationTitle("Preview")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .sheetActionBar(closeInBar, [SheetAction(id: "preview.back", title: "Back", prominent: false) { previewing = false }])
+            }
             .navigationTitle("Export Cocktails")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -95,7 +103,6 @@ struct CocktailExportView: View {
             }
         }
         .pageSheet()
-        .quickLookPreview($preview)
         // Laying out pages takes a moment, so wait until the choices settle.
         .task(id: request) {
             guard !chosen.isEmpty else { return }
@@ -165,9 +172,7 @@ struct CocktailExportView: View {
                     .foregroundStyle(Theme.muted)
                     .accessibilityIdentifier("export.summary")
                 Spacer(minLength: 12)
-                Button("Preview") {
-                    do { preview = try file().writeTemporaryFile() } catch { store.showToast("Couldn’t create the PDF") }
-                }
+                Button("Preview") { hideKeyboard(); _ = file(); previewing = true }
                 .font(Theme.buttonSmall)
                 .foregroundStyle(Theme.text)
                 .frame(minHeight: Theme.tapTarget)
@@ -198,4 +203,20 @@ struct CocktailExportView: View {
         // Always on screen, so it stops growing before it would crowd out the list.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
+}
+
+/// The finished pages, exactly as they'll print. Pinch to zoom.
+private struct PDFPreview: UIViewRepresentable {
+    let data: Data
+
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.document = PDFDocument(data: data)
+        view.autoScales = true
+        view.backgroundColor = .clear
+        view.accessibilityIdentifier = "export.pages"
+        return view
+    }
+
+    func updateUIView(_ view: PDFView, context: Context) {}
 }
