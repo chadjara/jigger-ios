@@ -96,7 +96,7 @@ extension AppStore {
         .cols>tbody>tr>td+td{padding:.5em 0 .6em 1.1em}
         .cols .spec{margin:0}
         .cols .spec td{padding:.1em .3em .1em 0}
-        .cols .spec .amt{width:26%}
+        .cols .spec .amt{width:28%;padding-right:.9em}
         .meta{font-size:.88em;margin:.3em 0 0}
         """
         return CostSheet(html: printPage(title: "Cocktails", body: h, css: css), title: "Jigger", fileSuffix: "cocktails")
