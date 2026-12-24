@@ -40,6 +40,12 @@ final class ScreenshotTests: XCTestCase {
             openSidebarItem("sidebar.recipes")
             snapExport("\(device)-05-export")
         } else {
+            if device == "iPhone" {
+                // Four ingredients rather than the Margarita's five, so Add ingredient sits clear of the tab bar.
+                openTab("Recipes")
+                element("open.Espresso Martini").tap()
+                waitForToastToClear()
+            }
             snap("\(device)-01-calculator")
             // isHittable already says yes while something sits under the bottom bar, so scroll by position.
             scrollUntilVisible("grossMargin")
