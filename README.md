@@ -15,6 +15,7 @@ It works offline, with no backend, no accounts, no ads and no analytics. The dev
 - **Saved recipes:** search, duplicate, and delete with undo.
 - **My Ingredients:** prices flow into recipes by reference, and a recipe's custom price is never overwritten.
 - **Cost analysis PDF:** print with AirPrint, Save to Files, or Share.
+- **Export cocktails:** choose saved recipes and put them together on one page, with or without ingredients, costs and menu prices.
 - **Backup:** JSON export and import, compatible with the website's backups.
 - **Settings:** currency and appearance (dark charcoal and brass by default; also light or match the device).
 - **Layout:** iPad uses a sidebar with the calculator and summary side by side. iPhone uses tabs, with a cost bar that appears once the result scrolls out of view.

@@ -25,12 +25,26 @@ ul{margin:4pt 0;padding-left:14pt}
 .meta{font-size:9pt;color:#4A4640;margin:4pt 0 0}
 """
 
+/// What a page of cocktails shows for each drink.
+public struct CocktailPageOptions: Equatable, Sendable {
+    public var ingredients: Bool
+    /// Cost, beverage cost % and profit. Off unless asked for, so a sheet for staff never shows them by accident.
+    public var costs: Bool
+    public var menuPrice: Bool
+
+    public init(ingredients: Bool = true, costs: Bool = false, menuPrice: Bool = true) {
+        self.ingredients = ingredients
+        self.costs = costs
+        self.menuPrice = menuPrice
+    }
+}
+
 extension AppStore {
     /// Wraps a document body in the shared print page.
-    func printPage(title: String, body: String) -> String {
+    func printPage(title: String, body: String, css: String = "") -> String {
         """
         <!doctype html><html lang="en"><head><meta charset="utf-8"><title>\(esc(title))</title>
-        <style>\(printCSS)</style></head><body>\(body)</body></html>
+        <style>\(printCSS)\(css)</style></head><body>\(body)</body></html>
         """
     }
 
@@ -41,9 +55,101 @@ extension AppStore {
 
     private func plural(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
 
+    /// Every saved recipe, A–Z.
+    public var recipesByName: [Recipe] {
+        state.recipes.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// The chosen cocktails on as little paper as possible: two columns of specs, or one line per drink when
+    /// ingredients are off. `textSize` is in points; the app picks the largest that still fits one page.
+    public func cocktailPage(_ ids: Set<String>, options: CocktailPageOptions = CocktailPageOptions(), textSize: Double = 11) -> CostSheet {
+        let recipes = recipesByName.filter { ids.contains($0.id) }
+        let showsMoney = options.costs || options.menuPrice
+        var h = "<h1>Cocktails</h1>"
+        h += "<p class=\"muted\">\(plural(recipes.count, "cocktail")) · \(esc(displayDate(now())))\(showsMoney ? " · " + esc(currencyLine) : "")</p>"
+        if options.ingredients {
+            // Two to a row, each row kept whole, so no cocktail is ever split across pages.
+            for i in stride(from: 0, to: recipes.count, by: 2) {
+                h += "<div class=\"pair\"><table class=\"cols\"><tbody><tr><td>\(spec(recipes[i], options))</td><td>"
+                if i + 1 < recipes.count { h += spec(recipes[i + 1], options) }
+                h += "</td></tr></tbody></table></div>"
+            }
+        } else {
+            h += cocktailTable(recipes, options)
+        }
+        if options.costs {
+            h += "<p class=\"muted\">Costs cover ingredients and listed additional costs only, not labor, rent, taxes or overhead.</p>"
+        }
+        // Everything but the title follows the text size.
+        let css = """
+        body{font-size:\(textSize)pt;line-height:1.35}
+        h1{font-size:20pt}
+        h3{font-size:1.15em;margin:0 0 .15em}
+        h3 .aside{font-size:1em}
+        th{font-size:.75em}
+        th,td{padding:.35em .5em}
+        tr{page-break-inside:avoid}
+        .muted{font-size:.82em}
+        .pair{page-break-inside:avoid}
+        .cols{table-layout:fixed;margin:0}
+        .cols>tbody>tr>td{width:50%;border-bottom:none;padding:.5em 1.1em .6em 0}
+        .cols>tbody>tr>td+td{padding:.5em 0 .6em 1.1em}
+        .cols .spec{margin:0}
+        .cols .spec td{padding:.1em .3em .1em 0}
+        .cols .spec .amt{width:26%}
+        .meta{font-size:.88em;margin:.3em 0 0}
+        """
+        return CostSheet(html: printPage(title: "Cocktails", body: h, css: css), title: "Jigger", fileSuffix: "cocktails")
+    }
+
+    /// One cocktail as a bartender reads it: name and price, then each pour.
+    private func spec(_ r: Recipe, _ options: CocktailPageOptions) -> String {
+        var h = "<h3>\(esc(displayName(r)))"
+        if options.menuPrice, let menu = menuPriceValue(r) { h += "<span class=\"aside\">\(esc(money(menu)))</span>" }
+        h += "</h3><table class=\"spec\"><tbody>"
+        for l in r.lines { h += "<tr>\(pourCells(l))</tr>" }
+        h += "</tbody></table>"
+        if options.costs {
+            let t = totals(r)
+            var figures = ["Cost \(money(t.drinkCost))"]
+            if t.bevCostPct != nil { figures.append("Bev cost \(formatPct(t.bevCostPct))") }
+            if t.grossProfit != nil { figures.append("Profit \(money(t.grossProfit))") }
+            h += "<p class=\"meta\"><b>\(esc(figures.joined(separator: " · ")))</b></p>"
+        }
+        return h
+    }
+
+    private func cocktailTable(_ recipes: [Recipe], _ options: CocktailPageOptions) -> String {
+        var heads = ["<th>Cocktail</th>"]
+        if options.menuPrice { heads.append("<th class=\"r\">Menu price</th>") }
+        if options.costs { heads += ["Cost", "Bev cost", "Profit"].map { "<th class=\"r\">\($0)</th>" } }
+        var h = "<table><thead><tr>\(heads.joined())</tr></thead><tbody>"
+        for r in recipes {
+            var cells = [String]()
+            if options.menuPrice { cells.append(money(menuPriceValue(r))) }
+            if options.costs {
+                let t = totals(r)
+                cells += [money(t.drinkCost), formatPct(t.bevCostPct), money(t.grossProfit)]
+            }
+            h += "<tr><td>\(esc(displayName(r)))</td>\(cells.map { "<td class=\"r\">\(esc($0))</td>" }.joined())</tr>"
+        }
+        return h + "</tbody></table>"
+    }
+
+    /// "2 oz | Blanco tequila", as two table cells.
+    private func pourCells(_ l: Line) -> String {
+        let name = resolve(l).name
+        let amount = l.amount.isEmpty ? "—" : "\(l.amount) \(unitLabel(l.amountUnit, pour: true))"
+        return "<td class=\"amt\">\(esc(amount))</td><td>\(esc(name.isEmpty ? "Unnamed ingredient" : name))</td>"
+    }
+
+    private func menuPriceValue(_ r: Recipe) -> Decimal? {
+        parseNumber(r.menuPrice).value.flatMap { $0 > 0 ? $0 : nil }
+    }
+
     /// Every saved recipe in one condensed document: an at-a-glance table, then a compact spec per drink.
     public func recipeBook() -> CostSheet {
-        let recipes = state.recipes.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let recipes = recipesByName
         var h = "<h1>Recipe book</h1>"
         h += "<p class=\"muted\">\(plural(recipes.count, "drink")) · \(esc(displayDate(now()))) · \(esc(currencyLine))</p>"
 
@@ -62,16 +168,14 @@ extension AppStore {
         h += "<h2>Specs</h2>"
         for r in recipes {
             let t = totals(r)
-            let menu = parseNumber(r.menuPrice).value.flatMap { $0 > 0 ? $0 : nil }
+            let menu = menuPriceValue(r)
             h += "<div class=\"block\"><h3>\(esc(displayName(r)))"
             if let menu { h += "<span class=\"aside\">\(esc(money(menu)))</span>" }
             h += "</h3><table class=\"spec\"><tbody>"
             for l in r.lines {
-                let x = resolve(l)
                 let res = t.line(l.id)
-                let amount = l.amount.isEmpty ? "—" : "\(l.amount) \(unitLabel(l.amountUnit, pour: true))"
                 let cost = res?.status == .ok ? money(res?.cost) : "—"
-                h += "<tr><td class=\"amt\">\(esc(amount))</td><td>\(esc(x.name.isEmpty ? "Unnamed ingredient" : x.name))</td>"
+                h += "<tr>\(pourCells(l))"
                 h += "<td class=\"r\">\(esc(cost))</td></tr>"
             }
             h += "</tbody></table>"

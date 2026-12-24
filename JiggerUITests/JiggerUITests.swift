@@ -400,6 +400,56 @@ final class JiggerUITests: XCTestCase {
         XCTAssertEqual(text("lib.Blanco tequila.used"), "Not in a recipe")
     }
 
+    /// Choosing cocktails for one page, at the normal and the largest text size.
+    func testExportChosenCocktailsOnOnePage() {
+        for size in [nil, "UICTContentSizeCategoryAccessibilityXXXL"] as [String?] {
+            launch(seed: DemoData.backup, textSize: size)
+            goTo("Recipes", sidebarID: "sidebar.recipes")
+            tap("recipesPDF")
+            let export = app.buttons["Export cocktails…"].firstMatch
+            XCTAssertTrue(export.waitForExistence(timeout: 5), "export menu didn't open")
+            export.tap()
+            XCTAssertTrue(summary("3 cocktails · fits on 1 page"), "all cocktails should start chosen")
+
+            tapInExportList("export.none")
+            XCTAssertTrue(summary("Choose at least one cocktail"))
+            for id in ["export.share", "export.print", "export.preview"] {
+                XCTAssertFalse(app.buttons[id].firstMatch.isEnabled, "\(id) works with nothing chosen")
+            }
+            tapInExportList("export.pick.Negroni")
+            tapInExportList("export.pick.Old Fashioned")
+            XCTAssertTrue(summary("2 cocktails · fits on 1 page"))
+
+            let window = app.windows.firstMatch.frame
+            for id in ["export.share", "export.print", "export.preview", "export.close"] {
+                let button = app.buttons[id].firstMatch
+                XCTAssertTrue(button.isHittable && button.isEnabled, "\(id) can't be used")
+                XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, "\(id) runs off the left edge")
+                XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "\(id) runs off the right edge")
+            }
+            app.buttons["export.close"].firstMatch.tap()
+            XCTAssertTrue(element("export.summary").waitForNonExistence(timeout: 5), "export screen didn't close")
+        }
+    }
+
+    /// Waits for the line above the export buttons to read exactly this.
+    private func summary(_ expected: String) -> Bool {
+        let line = app.staticTexts.matching(identifier: "export.summary").matching(NSPredicate(format: "label == %@", expected)).firstMatch
+        return line.waitForExistence(timeout: 15)
+    }
+
+    /// Taps something in the export list, scrolling it clear of the buttons along the bottom first.
+    private func tapInExportList(_ id: String) {
+        let e = app.buttons[id].firstMatch, bar = element("export.summary")
+        var tries = 0
+        while tries < 6, !e.exists || e.frame.maxY > bar.frame.minY - 12 {
+            scrollSheetUp(above: bar)
+            tries += 1
+        }
+        XCTAssertTrue(e.exists, "\(id) not found")
+        e.tap()
+    }
+
     func testAddAnIngredientInMyIngredients() {
         launch()
         goTo("Ingredients", sidebarID: "sidebar.ingredients")

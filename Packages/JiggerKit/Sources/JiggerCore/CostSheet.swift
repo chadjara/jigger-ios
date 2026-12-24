@@ -15,6 +15,11 @@ public struct CostSheet {
         self.fileSuffix = fileSuffix
     }
 
+    /// The document's own name, for the PDF's title and the print queue: "Classic Margarita cost analysis".
+    public var documentName: String {
+        fileSuffix == "cost-sheet" ? "\(title) cost analysis" : "\(title) \(fileSuffix.replacingOccurrences(of: "-", with: " "))"
+    }
+
     /// Suggested PDF file name, e.g. "classic-margarita-cost-sheet.pdf".
     public var fileName: String {
         let slug = title.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" }

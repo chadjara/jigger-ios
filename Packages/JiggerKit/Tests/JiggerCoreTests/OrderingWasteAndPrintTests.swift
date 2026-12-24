@@ -134,6 +134,88 @@ final class OrderingWasteAndPrintTests: XCTestCase {
         XCTAssertFalse(h.contains("NaN"))
     }
 
+    // MARK: A page of chosen cocktails
+
+    /// The Margarita, plus a Negroni and an unfinished drink with an awkward name.
+    private func storeWithThreeDrinks() -> AppStore {
+        let s = makeStore()
+        s.saveRecipe()
+        s.startNewRecipe()
+        s.setRecipe(.name, "Negroni")
+        s.setLine(s.lineID(0), .name, "Campari")
+        s.saveRecipe()
+        s.startNewRecipe()
+        s.setRecipe(.name, "<b>Gin & \"It\"</b>")
+        s.saveRecipe()
+        return s
+    }
+
+    private func ids(_ s: AppStore, _ names: String...) -> Set<String> {
+        Set(s.recipes.filter { names.contains($0.name) }.map(\.id))
+    }
+
+    /// The part of the document people read, without its styles.
+    private func bodyOf(_ sheet: CostSheet) -> String { sheet.html.components(separatedBy: "<body>")[1] }
+
+    func testCocktailPageHasOnlyTheChosenDrinksInOrder() throws {
+        let s = storeWithThreeDrinks()
+        XCTAssertEqual(s.recipes.count, 3)
+        let page = s.cocktailPage(ids(s, "Negroni", "Classic Margarita"))
+        XCTAssertEqual(page.fileName, "jigger-cocktails.pdf")
+        XCTAssertEqual(page.documentName, "Jigger cocktails", "the file's title must not mention cost")
+        let h = bodyOf(page)
+        for expected in ["2 cocktails", "2 oz", "Blanco tequila", "Campari", "$14.00", "US dollar (USD)"] {
+            XCTAssertTrue(h.contains(expected), "page is missing \(expected)")
+        }
+        XCTAssertFalse(h.contains("Gin"))
+        let margarita = try XCTUnwrap(h.range(of: "Classic Margarita")), negroni = try XCTUnwrap(h.range(of: "Negroni"))
+        XCTAssertLessThan(margarita.lowerBound, negroni.lowerBound)
+        XCTAssertTrue(bodyOf(s.cocktailPage(ids(s, "Negroni"))).contains("1 cocktail ·"))
+    }
+
+    func testCocktailPageShowsCostsOnlyWhenAsked() {
+        let s = storeWithThreeDrinks()
+        let all = Set(s.recipes.map(\.id))
+        for ingredients in [true, false] {
+            let without = s.cocktailPage(all, options: .init(ingredients: ingredients, costs: false, menuPrice: true)).html
+            for secret in ["$3.69", "26.4%", "$10.31", "cost", "Cost", "Profit", "$2.52"] {
+                XCTAssertFalse(without.contains(secret), "\(secret) shows with costs off (ingredients \(ingredients))")
+            }
+            let with = s.cocktailPage(all, options: .init(ingredients: ingredients, costs: true, menuPrice: true)).html
+            for expected in ["$3.69", "26.4%", "$10.31", "not labor, rent, taxes or overhead"] {
+                XCTAssertTrue(with.contains(expected), "\(expected) is missing with costs on (ingredients \(ingredients))")
+            }
+        }
+    }
+
+    func testCocktailPageSwitchesForIngredientsAndMenuPrice() {
+        let s = storeWithThreeDrinks()
+        let all = Set(s.recipes.map(\.id))
+        let namesOnly = bodyOf(s.cocktailPage(all, options: .init(ingredients: false, costs: false, menuPrice: false)))
+        XCTAssertTrue(namesOnly.contains("Classic Margarita"))
+        for hidden in ["Blanco tequila", "2 oz", "$", "Menu price", "US dollar"] {
+            XCTAssertFalse(namesOnly.contains(hidden), "\(hidden) shows with everything off")
+        }
+        let prices = bodyOf(s.cocktailPage(all, options: .init(ingredients: false, costs: false, menuPrice: true)))
+        XCTAssertTrue(prices.contains("Menu price"))
+        XCTAssertTrue(prices.contains("$14.00"))
+        XCTAssertFalse(prices.contains("Blanco tequila"))
+        XCTAssertFalse(bodyOf(s.cocktailPage(all, options: .init(menuPrice: false))).contains("$14.00"))
+    }
+
+    func testCocktailPageSurvivesUnfinishedAndOddlyNamedDrinks() {
+        let s = storeWithThreeDrinks()
+        let all = Set(s.recipes.map(\.id))
+        for ingredients in [true, false] {
+            let h = bodyOf(s.cocktailPage(all, options: .init(ingredients: ingredients, costs: true, menuPrice: true)))
+            XCTAssertFalse(h.contains("NaN"))
+            XCTAssertFalse(h.contains("<b>Gin"), "a drink's name must never become markup")
+            XCTAssertTrue(h.contains("&lt;b&gt;Gin &amp;"))
+            XCTAssertTrue(h.contains("—"))
+        }
+        XCTAssertTrue(bodyOf(s.cocktailPage([])).contains("0 cocktails"))
+    }
+
     func testPriceListShowsUnitCostAndUsage() {
         let s = makeStore()
         s.addLibraryItem(name: "Tito’s Vodka", price: "24.99", size: "750", sizeUnit: .ml)
