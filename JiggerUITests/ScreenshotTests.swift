@@ -31,6 +31,7 @@ final class ScreenshotTests: XCTestCase {
         if isPad {
             snap("\(device)-01-calculator")
             element("servings.25").tap()
+            scrollUntilVisible("batch2")   // clear of the bar along the bottom
             snap("\(device)-02-batch")
             openSidebarItem("sidebar.recipes")
             snap("\(device)-03-recipes")
