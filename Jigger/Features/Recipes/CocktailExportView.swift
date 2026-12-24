@@ -16,6 +16,9 @@ struct CocktailExportView: View {
     @State private var query = ""
     @State private var made: Made?
     @State private var previewing = false
+    /// iPhone Duo keeps a rail for its status area on the right. There the top bar, with its Close button,
+    /// scrolls away with the list, so Close moves to the bar that stays.
+    @State private var besideRail = false
 
     /// Everything the page depends on.
     private struct Request: Equatable {
@@ -88,12 +91,12 @@ struct CocktailExportView: View {
                     .background(Theme.bg.ignoresSafeArea())
                     .navigationTitle("Preview")
                     .navigationBarTitleDisplayMode(.inline)
-                    .sheetActionBar(closeInBar, [SheetAction(id: "preview.back", title: "Back", prominent: false) { previewing = false }])
+                    .sheetActionBar(closeInBar || besideRail, [SheetAction(id: "preview.back", title: "Back", prominent: false) { previewing = false }])
             }
             .navigationTitle("Export Cocktails")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if !closeInBar {
+                if !closeInBar && !besideRail {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { dismiss() } label: { Text("Close").font(Theme.body) }
                             .tint(Theme.text)
@@ -185,23 +188,31 @@ struct CocktailExportView: View {
                     Button { dismiss() } label: { Text("Close") }
                         .buttonStyle(JButtonStyle(expands: true))
                         .accessibilityIdentifier("export.close")
+                } else if besideRail {
+                    Button { dismiss() } label: { Image(systemName: "xmark").frame(width: 12) }
+                        .buttonStyle(JButtonStyle())
+                        .accessibilityLabel("Close")
+                        .accessibilityIdentifier("export.close")
                 }
                 Button { PDFActions.print(file(), store: store) } label: { Text("Print") }
                     .buttonStyle(JButtonStyle(expands: true))
                     .disabled(chosen.isEmpty)
                     .accessibilityIdentifier("export.print")
-                Button { PDFActions.share(file(), store: store) } label: { Text("Share PDF") }
+                Button { PDFActions.share(file(), store: store) } label: { Text(besideRail ? "Share" : "Share PDF") }
                     .buttonStyle(JButtonStyle(prominent: true, expands: true))
                     .disabled(chosen.isEmpty)
+                    .accessibilityLabel("Share PDF")
                     .accessibilityIdentifier("export.share")
             }
         }
-        .padding(.horizontal, Theme.gutter)
+        .padding(.leading, Theme.gutter)
+        .padding(.trailing, besideRail ? 0 : Theme.gutter)   // the cards run right up to the rail
         .padding(.top, 4)
         .padding(.bottom, 12)
         .background(Theme.bg)
         // Always on screen, so it stops growing before it would crowd out the list.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.trailing > 40 } action: { besideRail = $0 }
     }
 }
 

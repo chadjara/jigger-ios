@@ -445,11 +445,15 @@ final class JiggerUITests: XCTestCase {
 
     /// Taps something in the export list, scrolling it clear of the buttons along the bottom first.
     private func tapInExportList(_ id: String) {
-        let e = app.buttons[id].firstMatch, bar = element("export.summary")
-        var tries = 0
-        while tries < 6, !e.exists || e.frame.maxY > bar.frame.minY - 12 {
-            scrollSheetUp(above: bar)
-            tries += 1
+        let e = app.buttons[id].firstMatch, bar = element("export.summary"), search = app.searchFields.firstMatch
+        for _ in 0..<10 {
+            if !e.exists || e.frame.maxY > bar.frame.minY - 12 {
+                scrollSheetUp(above: bar)
+            } else if search.exists && e.frame.minY < search.frame.maxY {
+                scrollSheetDown() // it went under the search field
+            } else {
+                break
+            }
         }
         XCTAssertTrue(e.exists, "\(id) not found")
         e.tap()
