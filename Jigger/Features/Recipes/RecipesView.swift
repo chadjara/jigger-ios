@@ -5,7 +5,9 @@ import JiggerEngine
 /// Saved recipes with live costs (they follow My Ingredients prices), search, open, duplicate and delete with undo.
 struct RecipesView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var query = ""
+    @State private var exporting = false
     let openCalculator: () -> Void
 
     var body: some View {
@@ -47,7 +49,23 @@ struct RecipesView: View {
         .navigationTitle("Saved Recipes")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                PDFExportMenu(identifier: "recipesPDF", disabled: store.recipes.isEmpty) { store.recipeBook() }
+                Menu {
+                    Button { exporting = true } label: { Label("Export cocktails…", systemImage: "checklist") }
+                        .accessibilityIdentifier("exportCocktails")
+                    Divider()
+                    Button { PDFActions.share(store.recipeBook(), store: store) } label: {
+                        Label("Share full recipe book", systemImage: "square.and.arrow.up")
+                    }
+                    Button { PDFActions.print(store.recipeBook(), store: store) } label: {
+                        Label("Print full recipe book", systemImage: "printer")
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .tint(Theme.text)
+                .disabled(store.recipes.isEmpty)
+                .accessibilityLabel("Export or print recipes")
+                .accessibilityIdentifier("recipesPDF")
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { store.startNewRecipe(); openCalculator() } label: { Image(systemName: "square.and.pencil") }
@@ -55,6 +73,9 @@ struct RecipesView: View {
                     .accessibilityLabel("New recipe")
                     .accessibilityIdentifier("newRecipeFromList")
             }
+        }
+        .sheet(isPresented: $exporting) {
+            CocktailExportView(recipes: store.recipesByName, closeInBar: sizeClass == .regular)
         }
     }
 }

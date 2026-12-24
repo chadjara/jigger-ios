@@ -192,6 +192,7 @@ jobs:
             -only-testing:JiggerUITests/JiggerUITests/testIPadShowsSidebarAndSummaryBesideTheCalculator \
             -only-testing:JiggerUITests/JiggerUITests/testAppFillsTheScreenAndTheKeyboardLinesUp \
             -only-testing:JiggerUITests/JiggerUITests/testIngredientEditorOpensAndCloses \
+            -only-testing:JiggerUITests/JiggerUITests/testExportChosenCocktailsOnOnePage \
             -only-testing:JiggerUITests/JiggerUITests/testAddAnIngredientInMyIngredients \
             -only-testing:JiggerUITests/JiggerUITests/testMainControlsWorkAtTheLargestTextSize
 
@@ -217,6 +218,7 @@ jobs:
             -only-testing:JiggerUITests/JiggerUITests/testKeyboardCanBeClosedOnSettings \
             -only-testing:JiggerUITests/JiggerUITests/testAddAnIngredientInMyIngredients \
             -only-testing:JiggerUITests/JiggerUITests/testIngredientEditorOpensAndCloses \
+            -only-testing:JiggerUITests/JiggerUITests/testExportChosenCocktailsOnOnePage \
             -only-testing:JiggerUITests/JiggerUITests/testMainControlsWorkAtTheLargestTextSize \
             -only-testing:JiggerUITests/JiggerUITests/testBottomBarAppearsOnlyAfterTheResultScrollsAway
 
